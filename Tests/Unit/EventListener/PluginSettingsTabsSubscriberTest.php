@@ -35,6 +35,7 @@ class PluginSettingsTabsSubscriberTest extends TestCase
         $this->assertStringStartsWith('<style>', $content);
         $this->assertStringContainsString('.mcp-changelog{max-height:60vh;overflow-y:auto}', $content);
         $this->assertStringContainsString('.mcp-about__icon{', $content);
+        $this->assertStringContainsString('.mcp-about__title{margin:0 0 8px}', $content);
         $this->assertStringContainsString('mauticMcpAboutTabApi.install(mQuery,Mautic);', $content);
         $this->assertStringEndsWith('mauticMcpChangelogTabApi.install(mQuery,Mautic);</script>', $content);
         $this->assertSame('', $this->content('something.else'));
