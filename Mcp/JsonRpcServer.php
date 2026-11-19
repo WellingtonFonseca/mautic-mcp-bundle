@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MauticPlugin\MauticMcpBundle\Mcp;
+
+class JsonRpcServer
+{
+    private const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+    private const DEFAULT_VERSION    = '2025-06-18';
+
+    public function __construct(private ToolRegistry $registry, private string $version)
+    {
+    }
+
+    /**
+     * Returns the JSON-RPC response, or null when the message is a notification (HTTP 202, no body).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function handle(string $body): ?array
+    {
+        try {
+            $message = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return $this->error(null, -32700, 'Parse error');
+        }
+
+        if (!is_array($message) || array_is_list($message)) {
+            return $this->error(null, -32600, 'Invalid Request');
+        }
+
+        $isNotification = !array_key_exists('id', $message);
+        $id             = $message['id'] ?? null;
+        $method         = $message['method'] ?? null;
+
+        if ($isNotification) {
+            return null;
+        }
+
+        if (!is_string($method) || '2.0' !== ($message['jsonrpc'] ?? null)) {
+            return $this->error($id, -32600, 'Invalid Request');
+        }
+
+        $params = $message['params'] ?? [];
+        if (!is_array($params)) {
+            return $this->error($id, -32602, 'Invalid params');
+        }
+
+        return match ($method) {
+            'initialize' => $this->result($id, [
+                'protocolVersion' => in_array($params['protocolVersion'] ?? null, self::SUPPORTED_VERSIONS, true)
+                    ? $params['protocolVersion'] : self::DEFAULT_VERSION,
+                'capabilities' => ['tools' => new \ArrayObject()],
+                'serverInfo'   => ['name' => 'mautic-mcp', 'version' => $this->version],
+            ]),
+            'ping'       => $this->result($id, []),
+            'tools/list' => $this->result($id, ['tools' => array_map(static fn ($tool) => [
+                'name'         => $tool->name(),
+                'description'  => $tool->description(),
+                'inputSchema'  => $tool->inputSchema(),
+                'outputSchema' => $tool->outputSchema(),
+            ], $this->registry->all())]),
+            'tools/call' => $this->callTool($id, $params),
+            default      => $this->error($id, -32601, 'Method not found'),
+        };
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     *
+     * @return array<string, mixed>
+     */
+    private function callTool(mixed $id, array $params): array
+    {
+        $name = $params['name'] ?? null;
+        $tool = is_string($name) ? $this->registry->get($name) : null;
+        $args = $params['arguments'] ?? [];
+
+        if (null === $tool || !is_array($args)) {
+            return $this->error($id, -32602, 'Invalid params');
+        }
+
+        try {
+            return $this->result($id, $tool->call($args));
+        } catch (\Throwable) {
+            return $this->result($id, ['isError' => true, 'content' => [['type' => 'text', 'text' => 'Internal error while running the tool.']]]);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function result(mixed $id, mixed $result): array
+    {
+        return ['jsonrpc' => '2.0', 'id' => $id, 'result' => $result];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function error(mixed $id, int $code, string $message): array
+    {
+        return ['jsonrpc' => '2.0', 'id' => $id, 'error' => ['code' => $code, 'message' => $message]];
+    }
+}

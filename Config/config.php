@@ -7,8 +7,17 @@ use MauticPlugin\MauticMcpBundle\Integration\MauticMcpIntegration;
 return [
     'name'        => 'Mautic MCP',
     'description' => 'Prepares Mautic to receive AI agents through the MCP protocol, at /api/mcp, with OAuth2 login.',
-    'version'     => '0.1.1',
+    'version'     => '0.2.0',
     'author'      => 'Wellington Fonseca',
+    'routes'      => [
+        'api' => [
+            'mautic_mcp_endpoint' => [
+                'path'       => '/mcp',
+                'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\McpController::endpointAction',
+                'method'     => ['POST', 'GET', 'DELETE'],
+            ],
+        ],
+    ],
     'services'    => [
         'integrations' => [
             'mautic.integration.mauticmcp' => [
