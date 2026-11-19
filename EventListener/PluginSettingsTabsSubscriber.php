@@ -47,7 +47,7 @@ class PluginSettingsTabsSubscriber implements EventSubscriberInterface
         $customContentEvent->addContent(
             // the plugin's settings modal is core's 600px: widened to the 780px of the resend modal of N8nDispatchBundle, and only the modal that holds the About block
             '<style>.modal-dialog:has(.mcp-about-block){width:780px;max-width:95vw}'
-            .'.mcp-about{padding:24px 16px}.mcp-about__icon{height:160px;margin:0 auto 16px}.mcp-about__text{max-width:520px;margin:0 auto}'
+            .'.mcp-about{padding:24px 16px}.mcp-about__icon{height:160px;margin:0 auto 16px}.mcp-about__title{margin:0 0 8px}.mcp-about__text{max-width:520px;margin:0 auto}'
             .'.mcp-changelog{max-height:60vh;overflow-y:auto}.mcp-changelog__day{margin-bottom:12px}'
             .'.mcp-changelog__day ul{margin:4px 0 0;padding-left:20px}</style>'
             .'<script>'.$scripts.'</script>'
