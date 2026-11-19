@@ -1,0 +1,70 @@
+// Test-tags: areas=plugin-settings risks=UI,FLUXO
+// What Resources/js/plugin-about-tab.js does: the callback core calls with the block, and the order of the steps that make "Sobre" the
+// first and the only active tab. The modal itself is checked in the browser (scripts/5/e2e/tests/mcp-settings.spec.js).
+//
+//   docker exec mautic-mautic_web-1 sh -c "cd /var/www/html/docroot/plugins/MauticMcpBundle && node --test 'Tests/js/*.test.js'"
+'use strict';
+
+const test   = require('node:test');
+const assert = require('node:assert');
+const api    = require('../../Resources/js/plugin-about-tab.js');
+const {page, empty} = require('./fake-page.js');
+
+test('install: the callback of the template is on Mautic', () => {
+    const Mautic = {};
+    api.install(empty, Mautic);
+
+    assert.strictEqual(typeof Mautic.mcpAboutTab, 'function');
+});
+
+test('install: without jQuery or Mautic nothing is touched', () => {
+    const Mautic = {};
+    api.install(null, Mautic);
+    assert.deepStrictEqual(Mautic, {}, 'a callback without jQuery would throw when core calls it');
+    assert.doesNotThrow(() => api.install(() => ({}), null));
+});
+
+test('moveToTab: a block outside a tab content is left alone', () => {
+    assert.strictEqual(api.moveToTab(empty, {}), false);
+});
+
+test('moveToTab: the tab is put first and is the only active one', () => {
+    const {$, block, log} = page(false);
+
+    assert.strictEqual(api.moveToTab($, block), true);
+    assert.deepStrictEqual(log, [
+        'tabs: remove active',
+        'panes: remove in active',
+        'li prepended to tabs: <li id="mcp-about-tab" class="active"></li>',
+        'pane prepended to content: <div class="tab-pane fade in active bdr-w-0"></div>',
+    ], 'the old tab is deactivated BEFORE the new one is added, or it would lose its own class');
+});
+
+test('moveToTab: a second call does not add the tab again', () => {
+    const {$, block, log} = page(true);
+
+    assert.strictEqual(api.moveToTab($, block), false);
+    assert.deepStrictEqual(log, []);
+});
+
+test('moveToTab: a tab content with no tab list before its form is left alone', () => {
+    const {$, block, log} = page(false, true);
+
+    assert.strictEqual(api.moveToTab($, block), false);
+    assert.deepStrictEqual(log, []);
+});
+
+test('install: the callback core calls moves the block into the tab', () => {
+    const {$, block, log} = page(false);
+    const Mautic = {};
+    api.install($, Mautic);
+
+    Mautic.mcpAboutTab(block);
+
+    assert.deepStrictEqual(log, [
+        'tabs: remove active',
+        'panes: remove in active',
+        'li prepended to tabs: <li id="mcp-about-tab" class="active"></li>',
+        'pane prepended to content: <div class="tab-pane fade in active bdr-w-0"></div>',
+    ]);
+});
