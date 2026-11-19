@@ -57,7 +57,7 @@ class PluginSettingsTabsSubscriberTest extends TestCase
     {
         $content = $this->content();
 
-        // the width of the resend modal of N8nDispatchBundle; scoped by :has so the shared modal of other screens keeps core's 600px
+        // 780px; scoped by :has so the shared modal of other screens keeps core's 600px
         $this->assertStringContainsString('.modal-dialog:has(.mcp-about-block){width:780px;max-width:95vw}', $content);
     }
 
