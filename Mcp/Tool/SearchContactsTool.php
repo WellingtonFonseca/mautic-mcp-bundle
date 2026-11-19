@@ -81,17 +81,18 @@ class SearchContactsTool implements ToolInterface
             $onlyOwn = true;
         }
 
+        if ($unknown = array_diff(array_keys($args), ['query', 'email', 'limit'])) {
+            return $this->error('Unknown argument: '.implode(', ', $unknown).'.');
+        }
+
         $query = isset($args['query']) && is_string($args['query']) ? trim($args['query']) : '';
         $email = isset($args['email']) && is_string($args['email']) ? trim($args['email']) : '';
         if ('' === $query && '' === $email) {
             return $this->error('Provide "query" or "email".');
         }
 
-        if ($unknown = array_diff(array_keys($args), ['query', 'email', 'limit'])) {
-            return $this->error('Unknown argument: '.implode(', ', $unknown).'.');
-        }
         if (isset($args['limit']) && !is_int($args['limit']) && !(is_string($args['limit']) && ctype_digit($args['limit']))) {
-            return $this->error('"limit" must be an integer between 1 and '.self::MAX_LIMIT.'.');
+            return $this->error('"limit" must be an integer.');
         }
 
         $limit = isset($args['limit']) ? (int) $args['limit'] : self::DEFAULT_LIMIT;

@@ -348,4 +348,14 @@ class SearchContactsToolTest extends TestCase
         yield 'float' => [1.5];
         yield 'array' => [[5]];
     }
+
+    public function testCallWithOnlyUnknownArgumentReportsTheArgument(): void
+    {
+        $this->permissions->method('isGranted')->willReturn(true);
+
+        $result = $this->createTool()->call(['emial' => 'x']);
+
+        $this->assertTrue($result['isError']);
+        $this->assertStringContainsString('emial', $result['content'][0]['text']);
+    }
 }
