@@ -1,0 +1,19 @@
+{
+    "name": "wellingtonfonseca/mautic-mcp-bundle",
+    "description": "Prepares Mautic to receive AI agents through the MCP protocol, at /api/mcp, with OAuth2 login.",
+    "type": "mautic-plugin",
+    "keywords": [
+        "mautic",
+        "plugin",
+        "mcp"
+    ],
+    "extra": {
+        "install-directory-name": "MauticMcpBundle",
+        "display-name": "Mautic MCP"
+    },
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.1",
+        "mautic/core-lib": "^5.0"
+    }
+}

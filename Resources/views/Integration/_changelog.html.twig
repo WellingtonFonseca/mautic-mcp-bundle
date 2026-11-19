@@ -1,0 +1,23 @@
+{#
+  The plugin's change log (Integration::getFormNotes('custom'), drawn under the fields of the first tab of its settings
+  screen). Resources/js/plugin-changelog-tab.js moves it into a tab of its own.
+  Needs: days (Service/Changelog::days()), a list of {date, items}.
+#}
+
+{% if days %}
+    <div class="mcp-changelog-block" data-tab-label="{{ 'mautic.mcp.settings.changelog'|trans }}" data-onload-callback="mcpChangelogTab">
+        <h4 class="mcp-changelog-title mt-lg mb-sm">{{ 'mautic.mcp.settings.changelog'|trans }}</h4>
+        <div class="mcp-changelog">
+            {% for day in days %}
+                <div class="mcp-changelog__day">
+                    <strong>{{ day.date }}</strong>
+                    <ul>
+                        {% for item in day.items %}
+                            <li>{{ item }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+{% endif %}

@@ -1,0 +1,21 @@
+{
+    // Mutation testing of the unit tests. Run it inside the web container (wiki/tests-mutation-and-coverage.md).
+    "$schema": "https://raw.githubusercontent.com/infection/infection/0.32.0/resources/schema.json",
+    "source": {
+        "directories": ["Service", "EventListener"],
+        // Integration/ stays out: Infection loads the classes with its own autoloader and cannot find AbstractIntegration of core
+        // (AnonymousClassReflection: class does not exist). Its guards are broken by hand; PCOV counts it (phpunit.xml).
+        "excludes": ["Integration"]
+    },
+    "phpUnit": {
+        "configDir": ".",
+        "customPath": "/var/www/html/vendor/bin/phpunit"
+    },
+    "tmpDir": "/tmp/infection-mcp",
+    "logs": {
+        "text": "/tmp/infection-mcp/infection.log"
+    },
+    "mutators": {
+        "@default": true
+    }
+}
