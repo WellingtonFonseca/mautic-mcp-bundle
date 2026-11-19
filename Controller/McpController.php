@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MauticMcpBundle\Controller;
 
+use Mautic\PluginBundle\Helper\IntegrationHelper;
 use MauticPlugin\MauticMcpBundle\Mcp\JsonRpcServer;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -12,12 +13,19 @@ use Symfony\Component\HttpFoundation\Response;
 
 class McpController extends AbstractController
 {
-    public function __construct(private JsonRpcServer $server)
+    public function __construct(private JsonRpcServer $server, private ?IntegrationHelper $integrationHelper = null)
     {
     }
 
     public function endpointAction(Request $request): Response
     {
+        if (null !== $this->integrationHelper) {
+            $integration = $this->integrationHelper->getIntegrationObject('MauticMcp');
+            if (!$integration || !$integration->getIntegrationSettings()->getIsPublished()) {
+                return new Response('', Response::HTTP_NOT_FOUND);
+            }
+        }
+
         if ('POST' !== $request->getMethod()) {
             return new Response('', Response::HTTP_METHOD_NOT_ALLOWED, ['Allow' => 'POST']);
         }

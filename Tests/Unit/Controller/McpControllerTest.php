@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MauticMcpBundle\Tests\Unit\Controller;
 
+use Mautic\PluginBundle\Entity\Integration;
+use Mautic\PluginBundle\Helper\IntegrationHelper;
+use Mautic\PluginBundle\Integration\AbstractIntegration;
 use MauticPlugin\MauticMcpBundle\Controller\McpController;
 use MauticPlugin\MauticMcpBundle\Mcp\JsonRpcServer;
 use PHPUnit\Framework\Attributes\Group;
@@ -164,5 +167,42 @@ class McpControllerTest extends TestCase
         $response = $this->controller->endpointAction($request);
 
         $this->assertStringContainsString('application/json', $response->headers->get('Content-Type'));
+    }
+
+    private function controllerWithIntegration(?bool $published): McpController
+    {
+        $settings = $this->createMock(Integration::class);
+        $settings->method('getIsPublished')->willReturn((bool) $published);
+        $integration = $this->createMock(AbstractIntegration::class);
+        $integration->method('getIntegrationSettings')->willReturn($settings);
+        $helper = $this->createMock(IntegrationHelper::class);
+        $helper->method('getIntegrationObject')->with('MauticMcp')->willReturn(null === $published ? false : $integration);
+
+        return new McpController($this->jsonRpcServer, $helper);
+    }
+
+    public function testUnpublishedIntegrationReturns404(): void
+    {
+        $this->jsonRpcServer->expects($this->never())->method('handle');
+
+        $response = $this->controllerWithIntegration(false)->endpointAction(Request::create('/api/mcp', 'POST', [], [], [], [], '{}'));
+
+        $this->assertSame(404, $response->getStatusCode());
+    }
+
+    public function testMissingIntegrationReturns404(): void
+    {
+        $response = $this->controllerWithIntegration(null)->endpointAction(Request::create('/api/mcp', 'POST', [], [], [], [], '{}'));
+
+        $this->assertSame(404, $response->getStatusCode());
+    }
+
+    public function testPublishedIntegrationServesRequest(): void
+    {
+        $this->jsonRpcServer->expects($this->once())->method('handle')->willReturn(['jsonrpc' => '2.0', 'id' => 1, 'result' => []]);
+
+        $response = $this->controllerWithIntegration(true)->endpointAction(Request::create('/api/mcp', 'POST', [], [], [], [], '{"jsonrpc":"2.0","id":1,"method":"ping"}'));
+
+        $this->assertSame(200, $response->getStatusCode());
     }
 }

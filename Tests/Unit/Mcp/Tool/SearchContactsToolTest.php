@@ -314,4 +314,38 @@ class SearchContactsToolTest extends TestCase
         $this->assertIsArray($result);
         $this->assertTrue($result['isError']);
     }
+
+    public function testCallWithUnknownArgumentReturnsError(): void
+    {
+        $this->permissions->method('isGranted')->willReturn(true);
+        $this->leadModel->expects($this->never())->method('getEntities');
+
+        $result = $this->createTool()->call(['query' => 'test', 'foo' => 1]);
+
+        $this->assertTrue($result['isError']);
+        $this->assertStringContainsString('foo', $result['content'][0]['text']);
+    }
+
+    /**
+     * @dataProvider invalidLimitProvider
+     */
+    public function testCallWithNonIntegerLimitReturnsError(mixed $limit): void
+    {
+        $this->permissions->method('isGranted')->willReturn(true);
+        $this->leadModel->expects($this->never())->method('getEntities');
+
+        $result = $this->createTool()->call(['query' => 'test', 'limit' => $limit]);
+
+        $this->assertTrue($result['isError']);
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function invalidLimitProvider(): iterable
+    {
+        yield 'text' => ['abc'];
+        yield 'float' => [1.5];
+        yield 'array' => [[5]];
+    }
 }
