@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MauticMcpBundle\Mcp;
 
+use MauticPlugin\MauticMcpBundle\Mcp\Tool\AnnotatedToolInterface;
+
 class JsonRpcServer
 {
     private const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
@@ -55,12 +57,19 @@ class JsonRpcServer
                 'serverInfo'   => ['name' => 'mautic-mcp', 'version' => $this->version],
             ]),
             'ping'       => $this->result($id, []),
-            'tools/list' => $this->result($id, ['tools' => array_map(static fn ($tool) => [
-                'name'         => $tool->name(),
-                'description'  => $tool->description(),
-                'inputSchema'  => $tool->inputSchema(),
-                'outputSchema' => $tool->outputSchema(),
-            ], $this->registry->all())]),
+            'tools/list' => $this->result($id, ['tools' => array_map(static function ($tool) {
+                $item = [
+                    'name'         => $tool->name(),
+                    'description'  => $tool->description(),
+                    'inputSchema'  => $tool->inputSchema(),
+                    'outputSchema' => $tool->outputSchema(),
+                ];
+                if ($tool instanceof AnnotatedToolInterface && [] !== $tool->annotations()) {
+                    $item['annotations'] = $tool->annotations();
+                }
+
+                return $item;
+            }, $this->registry->all())]),
             'tools/call' => $this->callTool($id, $params),
             default      => $this->error($id, -32601, 'Method not found'),
         };

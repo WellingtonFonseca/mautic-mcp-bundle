@@ -8,7 +8,7 @@ use Mautic\CoreBundle\Helper\UserHelper;
 use Mautic\CoreBundle\Security\Permissions\CorePermissions;
 use Mautic\LeadBundle\Model\LeadModel;
 
-class SearchContactsTool implements ToolInterface
+class SearchContactsTool implements AnnotatedToolInterface
 {
     private const DEFAULT_LIMIT = 10;
     private const MAX_LIMIT     = 50;
@@ -18,6 +18,11 @@ class SearchContactsTool implements ToolInterface
         private CorePermissions $permissions,
         private ?UserHelper $userHelper = null,
     ) {
+    }
+
+    public function annotations(): array
+    {
+        return ['readOnlyHint' => true];
     }
 
     public function name(): string
