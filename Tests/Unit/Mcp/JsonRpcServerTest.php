@@ -6,6 +6,7 @@ namespace MauticPlugin\MauticMcpBundle\Tests\Unit\Mcp;
 
 use MauticPlugin\MauticMcpBundle\Mcp\JsonRpcServer;
 use MauticPlugin\MauticMcpBundle\Mcp\ToolRegistry;
+use MauticPlugin\MauticMcpBundle\Mcp\Tool\AnnotatedToolInterface;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\ToolInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -245,5 +246,77 @@ class JsonRpcServerTest extends TestCase
         $this->assertIsArray($result);
         $this->assertArrayHasKey('error', $result);
         $this->assertSame(-32602, $result['error']['code']);
+    }
+
+    /**
+     * @param array<string, bool> $annotations
+     */
+    private function createAnnotatedTool(string $name, array $annotations): ToolInterface
+    {
+        return new class($name, $annotations) implements AnnotatedToolInterface {
+            public function __construct(private string $name, private array $annotations) {}
+
+            public function name(): string
+            {
+                return $this->name;
+            }
+
+            public function description(): string
+            {
+                return "Annotated tool: {$this->name}";
+            }
+
+            public function inputSchema(): array
+            {
+                return ['type' => 'object'];
+            }
+
+            public function outputSchema(): array
+            {
+                return ['type' => 'object'];
+            }
+
+            public function call(array $args): array
+            {
+                return [];
+            }
+
+            public function annotations(): array
+            {
+                return $this->annotations;
+            }
+        };
+    }
+
+    /**
+     * @return array<string, array<string, mixed>> tools of tools/list keyed by name
+     */
+    private function listTools(ToolRegistry $registry): array
+    {
+        $result = (new JsonRpcServer($registry, '1.0.0'))->handle(json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list']));
+        $byName = [];
+        foreach ($result['result']['tools'] as $tool) {
+            $byName[$tool['name']] = $tool;
+        }
+
+        return $byName;
+    }
+
+    public function testToolsListEmitsAnnotationsOnlyForAnnotatedTools(): void
+    {
+        $tools = $this->listTools(new ToolRegistry([
+            $this->createAnnotatedTool('search_contacts', ['readOnlyHint' => true]),
+            $this->createDummyTool('plain_tool'),
+        ]));
+
+        $this->assertSame(['readOnlyHint' => true], $tools['search_contacts']['annotations']);
+        $this->assertArrayNotHasKey('annotations', $tools['plain_tool']);
+    }
+
+    public function testToolsListOmitsAnnotationsKeyWhenToolDeclaresNone(): void
+    {
+        $tools = $this->listTools(new ToolRegistry([$this->createAnnotatedTool('empty_annotations', [])]));
+
+        $this->assertArrayNotHasKey('annotations', $tools['empty_annotations']);
     }
 }
