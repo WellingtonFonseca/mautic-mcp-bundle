@@ -17,6 +17,23 @@ return [
                 'method'     => ['POST', 'GET', 'DELETE'],
             ],
         ],
+        'public' => [
+            'mautic_mcp_oauth_protected_resource' => [
+                'path'       => '/.well-known/oauth-protected-resource',
+                'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\OAuthMetadataController::protectedResourceAction',
+                'method'     => 'GET',
+            ],
+            'mautic_mcp_oauth_protected_resource_mcp' => [
+                'path'       => '/.well-known/oauth-protected-resource/api/mcp',
+                'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\OAuthMetadataController::protectedResourceAction',
+                'method'     => 'GET',
+            ],
+            'mautic_mcp_oauth_authorization_server' => [
+                'path'       => '/.well-known/oauth-authorization-server',
+                'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\OAuthMetadataController::authorizationServerAction',
+                'method'     => 'GET',
+            ],
+        ],
     ],
     'services'    => [
         'integrations' => [
