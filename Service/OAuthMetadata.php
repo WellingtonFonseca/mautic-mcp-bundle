@@ -37,7 +37,7 @@ class OAuthMetadata
 
     public function getProtectedResourceMetadataUrl(): string
     {
-        return $this->getBaseUrl().'/.well-known/oauth-protected-resource';
+        return $this->getBaseUrl().'/.well-known/oauth-protected-resource'.self::RESOURCE_PATH;
     }
 
     /**
