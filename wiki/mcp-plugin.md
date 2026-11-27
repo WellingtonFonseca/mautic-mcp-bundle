@@ -28,6 +28,14 @@ Must not break: the modal of the other plugins and every other page (the scripts
 }
 ```
 
+## OAuth2 discovery
+
+- Public routes (firewall `public`): `/.well-known/oauth-protected-resource` (also `.../api/mcp`, RFC 9728) and `/.well-known/oauth-authorization-server` (RFC 8414). They point to Mautic's own `/oauth/v2/authorize` and `/oauth/v2/token`. URLs come from `site_url`.
+- The 401 of `/api/mcp` (only that route) gets `WWW-Authenticate: Bearer resource_metadata="..."` from `WwwAuthenticateSubscriber`. Other `/api` 401s are unchanged.
+- No dynamic client registration (no `registration_endpoint`): OAuth2 clients are created by hand in Mautic. No secret in the documents.
+- Integration unpublished: the metadata routes return 404 and the header is not sent.
+- `code_challenge_methods_supported` is left out on purpose: Mautic's OAuth2 (FOSOAuthServer) does not check PKCE.
+
 ## The settings modal
 
 - Core builds the tabs of the modal and gives a plugin no hook to add one. The twig blocks carry `data-onload-callback`; core calls `Mautic.mcpAboutTab` and `Mautic.mcpChangelogTab`.

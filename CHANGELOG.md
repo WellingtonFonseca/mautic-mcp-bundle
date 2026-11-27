@@ -2,6 +2,9 @@
 
 Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD" e uma linha "- " por mudança (a tela do plugin lê este arquivo).
 
+## 2026-11-27
+- Descoberta OAuth2 para clientes MCP: o plugin publica /.well-known/oauth-protected-resource (e /api/mcp), /.well-known/oauth-authorization-server e o 401 de /api/mcp traz o cabeçalho WWW-Authenticate com resource_metadata; os clientes OAuth2 continuam criados à mão no Mautic (sem registro dinâmico) e, com a integração despublicada, as rotas respondem 404
+
 ## 2026-11-19
 - Nova rota POST /api/mcp (MCP, JSON-RPC 2.0) com a ferramenta somente leitura search_contacts, que busca contatos por texto ou e-mail exato (um corpo JSON malformado e não vazio recebe 400 do próprio Mautic, antes do plugin; o erro -32700 só sai para corpo vazio)
 
