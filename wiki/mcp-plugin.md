@@ -12,6 +12,7 @@ Must not break: the modal of the other plugins and every other page (the scripts
 - The firewall `api` of Mautic covers `^/api`: a route under `/api/mcp` gets the OAuth2 Bearer check with no extra code.
 - n8n connects one MCP Client node per instance (one URL, one OAuth2 credential each). The tools come from the server.
 - Not decided yet: the grant types of Mautic 5.2 OAuth2, the tool list (read tools first), the event the other plugins answer.
+- Every tool that writes or deletes must implement `AnnotatedToolInterface` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint). `tools/list` emits `annotations` only when the array is not empty. Without it, MCP clients assume the tool is not read-only and cannot ask before writes.
 - The "Ativo" switch of the modal switches nothing today. It may become the off switch of `/api/mcp`.
 
 ## Files
