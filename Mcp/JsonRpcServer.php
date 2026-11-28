@@ -11,7 +11,7 @@ class JsonRpcServer
     private const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
     private const DEFAULT_VERSION    = '2025-06-18';
 
-    public function __construct(private ToolRegistry $registry, private string $version)
+    public function __construct(private ToolRegistry $registry, private PromptRegistry $prompts, private string $version)
     {
     }
 
@@ -53,7 +53,7 @@ class JsonRpcServer
             'initialize' => $this->result($id, [
                 'protocolVersion' => in_array($params['protocolVersion'] ?? null, self::SUPPORTED_VERSIONS, true)
                     ? $params['protocolVersion'] : self::DEFAULT_VERSION,
-                'capabilities' => ['tools' => new \ArrayObject()],
+                'capabilities' => ['tools' => new \ArrayObject(), 'prompts' => new \ArrayObject()],
                 'serverInfo'   => ['name' => 'mautic-mcp', 'version' => $this->version],
             ]),
             'ping'       => $this->result($id, []),
@@ -70,9 +70,36 @@ class JsonRpcServer
 
                 return $item;
             }, $this->registry->all())]),
-            'tools/call' => $this->callTool($id, $params),
+            'tools/call'   => $this->callTool($id, $params),
+            'prompts/list' => $this->result($id, ['prompts' => array_map(static fn ($prompt) => [
+                'name'        => $prompt->name(),
+                'title'       => $prompt->title(),
+                'description' => $prompt->description(),
+                'arguments'   => [],
+            ], $this->prompts->all())]),
+            'prompts/get' => $this->getPrompt($id, $params),
             default      => $this->error($id, -32601, 'Method not found'),
         };
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     *
+     * @return array<string, mixed>
+     */
+    private function getPrompt(mixed $id, array $params): array
+    {
+        $name   = $params['name'] ?? null;
+        $prompt = is_string($name) ? $this->prompts->get($name) : null;
+
+        if (null === $prompt) {
+            return $this->error($id, -32602, 'Invalid params: unknown prompt');
+        }
+
+        return $this->result($id, [
+            'description' => $prompt->description(),
+            'messages'    => [['role' => 'user', 'content' => ['type' => 'text', 'text' => $prompt->text()]]],
+        ]);
     }
 
     /**
