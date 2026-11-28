@@ -3,6 +3,7 @@
 Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD" e uma linha "- " por mudança (a tela do plugin lê este arquivo).
 
 ## 2026-11-28
+<!-- v0.2.1 -->
 - No modal do plugin, na aba Sobre, o título agora mostra o nome e a versão instalada (nome • versão)
 
 ## 2026-11-27
