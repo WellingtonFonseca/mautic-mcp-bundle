@@ -42,6 +42,14 @@ class MauticMcpIntegration extends AbstractIntegration
         parent::setIntegrationSettings($settings);
     }
 
+    /**
+     * The installed version, read from Config/config.php (the same 'version' core stores on the plugin), never hardcoded.
+     */
+    public function getVersion(): string
+    {
+        return (string) (require __DIR__.'/../Config/config.php')['version'];
+    }
+
     public function getAuthenticationType(): string
     {
         return 'none';
@@ -62,7 +70,7 @@ class MauticMcpIntegration extends AbstractIntegration
         return [
             'custom'     => true,
             'template'   => '@MauticMcp/Integration/_settings_tabs.html.twig',
-            'parameters' => ['days' => Changelog::days(), 'icon' => self::ICON],
+            'parameters' => ['days' => Changelog::days(), 'icon' => self::ICON, 'name' => $this->getDisplayName(), 'version' => $this->getVersion()],
         ];
     }
 }

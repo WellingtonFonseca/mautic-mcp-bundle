@@ -1,12 +1,12 @@
 {#
   The "Sobre" block: the plugin icon, its name and one sentence about the plugin, centered. Resources/js/plugin-about-tab.js moves it into the FIRST tab.
-  Needs: icon (the path of the plugin icon, as core's integration tile gets it).
+  Needs: icon (the path of the plugin icon, as core's integration tile gets it), name and version (the title reads "name • version").
 #}
 
 <div class="mcp-about-block" data-tab-label="{{ 'mautic.mcp.settings.about'|trans }}" data-onload-callback="mcpAboutTab">
     <div class="mcp-about text-center">
         <img class="img img-responsive mcp-about__icon" src="{{ getAssetUrl(icon) }}" alt="" />
-        <h4 class="mcp-about__title">Mautic MCP</h4>
+        <h4 class="mcp-about__title">{{ name }} • {{ version }}</h4>
         <p class="mcp-about__text text-muted">{{ 'mautic.mcp.settings.about.text'|trans }}</p>
     </div>
 </div>
