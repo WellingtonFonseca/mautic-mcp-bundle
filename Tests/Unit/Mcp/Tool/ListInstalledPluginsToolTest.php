@@ -12,6 +12,7 @@ use Mautic\PluginBundle\Entity\Integration;
 use Mautic\PluginBundle\Entity\Plugin;
 use MauticPlugin\MauticMcpBundle\Mcp\JsonRpcServer;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\ListInstalledPluginsTool;
+use MauticPlugin\MauticMcpBundle\Mcp\PromptRegistry;
 use MauticPlugin\MauticMcpBundle\Mcp\ToolRegistry;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -101,7 +102,7 @@ class ListInstalledPluginsToolTest extends TestCase
 
     private function server(ListInstalledPluginsTool $tool): JsonRpcServer
     {
-        return new JsonRpcServer(new ToolRegistry([$tool]), '1.0.0');
+        return new JsonRpcServer(new ToolRegistry([$tool]), new PromptRegistry([]), '1.0.0');
     }
 
     /**

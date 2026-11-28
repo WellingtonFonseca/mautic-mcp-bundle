@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MauticPlugin\MauticMcpBundle\Tests\Unit\Mcp;
 
 use MauticPlugin\MauticMcpBundle\Mcp\JsonRpcServer;
+use MauticPlugin\MauticMcpBundle\Mcp\PromptRegistry;
 use MauticPlugin\MauticMcpBundle\Mcp\ToolRegistry;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\AnnotatedToolInterface;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\ToolInterface;
@@ -51,13 +52,13 @@ class JsonRpcServerTest extends TestCase
     {
         $registry = new ToolRegistry([$this->createDummyTool('search_contacts')]);
 
-        return new JsonRpcServer($registry, '1.0.0');
+        return new JsonRpcServer($registry, new PromptRegistry([]), '1.0.0');
     }
 
     public function testConstructorAcceptsToolRegistryAndVersion(): void
     {
         $registry = new ToolRegistry([]);
-        $server = new JsonRpcServer($registry, '1.0.0');
+        $server = new JsonRpcServer($registry, new PromptRegistry([]), '1.0.0');
 
         $this->assertInstanceOf(JsonRpcServer::class, $server);
     }
@@ -293,7 +294,7 @@ class JsonRpcServerTest extends TestCase
      */
     private function listTools(ToolRegistry $registry): array
     {
-        $result = (new JsonRpcServer($registry, '1.0.0'))->handle(json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list']));
+        $result = (new JsonRpcServer($registry, new PromptRegistry([]), '1.0.0'))->handle(json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list']));
         $byName = [];
         foreach ($result['result']['tools'] as $tool) {
             $byName[$tool['name']] = $tool;

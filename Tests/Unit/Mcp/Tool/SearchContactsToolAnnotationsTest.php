@@ -9,6 +9,7 @@ use Mautic\CoreBundle\Security\Permissions\CorePermissions;
 use Mautic\LeadBundle\Model\LeadModel;
 use MauticPlugin\MauticMcpBundle\Mcp\JsonRpcServer;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\SearchContactsTool;
+use MauticPlugin\MauticMcpBundle\Mcp\PromptRegistry;
 use MauticPlugin\MauticMcpBundle\Mcp\ToolRegistry;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -24,7 +25,7 @@ class SearchContactsToolAnnotationsTest extends TestCase
             $this->createMock(CorePermissions::class),
             $this->createMock(UserHelper::class),
         );
-        $result = (new JsonRpcServer(new ToolRegistry([$tool]), '1.0.0'))
+        $result = (new JsonRpcServer(new ToolRegistry([$tool]), new PromptRegistry([]), '1.0.0'))
             ->handle(json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list']));
 
         $this->assertSame('search_contacts', $result['result']['tools'][0]['name']);
