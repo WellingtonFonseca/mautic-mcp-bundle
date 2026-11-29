@@ -28,8 +28,14 @@ grupo: Ferramentas
 | `access_role_create` | Cria um papel (`name`, `description`, `isAdmin`, `permissions`). Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
 | `access_role_update` | Edita um papel (`name`; `description`, `isAdmin`, `permissions` opcionais; `permissions` troca a matriz inteira). Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
 | `access_role_delete` | Apaga um papel (`name` e `confirmName` iguais). Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
+| `access_users_apply` | Cria ou atualiza usuários pelo `username` a partir de `definitions` (a lista `users` de `access_users_export` de outra instância), mantendo a mesma senha (`passwordHash`). `sendReset` envia troca de senha aos criados. Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
+| `access_user_create` | Cria um usuário (`username`, `email`, `roleName`; opcionais `firstName`, `lastName`, `locale`, `timezone`, `active`). Exige `passwordHash` ou `sendReset` true. Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
+| `access_user_update` | Edita um usuário pelo `username` exato; só os campos enviados mudam. Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
+| `access_user_set_active` | Ativa ou desativa um usuário (`username`, `active`). Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
+| `access_user_delete` | Apaga um usuário (`username` e `confirmUsername` iguais). Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
+| `access_user_send_password_reset` | Envia o e-mail de troca de senha a um usuário (`username`). Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
 
-- Todas só leem. Nenhuma altera dados.
+- As ferramentas marcadas "Sim" gravam dados; as demais só leem.
 - As receitas também aparecem como **prompts** MCP (`prompts/list`, `prompts/get`).
 - Os plugins parceiros somam as suas ferramentas à lista (por exemplo, as de Custom Objects).
 
