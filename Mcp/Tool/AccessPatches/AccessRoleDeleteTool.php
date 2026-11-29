@@ -6,7 +6,6 @@ namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\AccessPatches;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Mautic\CoreBundle\Helper\UserHelper;
-use Mautic\CoreBundle\Model\AuditLogModel;
 use Mautic\UserBundle\Entity\Role;
 use Mautic\UserBundle\Entity\User;
 use Mautic\UserBundle\Model\RoleModel;
@@ -17,7 +16,6 @@ class AccessRoleDeleteTool extends AbstractAccessWriteTool
     public function __construct(
         private EntityManagerInterface $em,
         private RoleModel $roleModel,
-        private AuditLogModel $auditLog,
         private AccessGuard $guard,
         private UserHelper $userHelper
     ) {
@@ -30,7 +28,7 @@ class AccessRoleDeleteTool extends AbstractAccessWriteTool
 
     public function description(): string
     {
-        return 'DELETES a role (irreversible, no history) by exact "name"; "confirmName" must equal it. Refused when users still have the role, when it is your own role, or when it would leave no active admin. dryRun is true by default: deletes nothing and returns what would be refused (blockedBy). The guards run in a dryRun too. Writes an audit entry when deleted. Admin caller only.';
+        return 'DELETES a role (irreversible, no history) by exact "name"; "confirmName" must equal it. Refused when users still have the role, when it is your own role, or when it would leave no active admin. dryRun is true by default: deletes nothing and returns what would be refused (blockedBy). The guards run in a dryRun too. The core role-delete audit entry is written when deleted. Admin caller only.';
     }
 
     public function annotations(): array
@@ -62,11 +60,8 @@ class AccessRoleDeleteTool extends AbstractAccessWriteTool
             return $this->error('"name" is required; dryRun must be a boolean.');
         }
         $caller = $this->userHelper->getUser();
-        if (!$caller instanceof User) {
-            return $this->error('Unauthorized.');
-        }
-        if (null !== ($refusal = $this->guard->writeRefusal((bool) $caller->isAdmin()))) {
-            return $this->error($refusal);
+        if (null !== ($refusal = $this->adminRefusal($this->guard, $caller))) {
+            return $refusal;
         }
         if (($args['confirmName'] ?? null) !== $args['name']) {
             return $this->error('"confirmName" must equal "name".');
@@ -98,10 +93,8 @@ class AccessRoleDeleteTool extends AbstractAccessWriteTool
             return $this->ok($report);
         }
 
-        $name = (string) $role->getName();
-        $id   = (int) $role->getId();
+        // RoleModel dispatches ROLE_POST_DELETE; the core UserSubscriber writes the one audit entry
         $this->roleModel->deleteEntity($role);
-        $this->auditLog->writeToLog(['bundle' => 'user', 'object' => 'role', 'objectId' => $id, 'action' => 'delete', 'details' => ['name' => $name, 'source' => 'mcp:access_role_delete'], 'ipAddress' => '']);
         $report['deleted'] = true;
 
         return $this->ok($report);

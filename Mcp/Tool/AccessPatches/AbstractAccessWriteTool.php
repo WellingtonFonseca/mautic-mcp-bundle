@@ -7,6 +7,7 @@ namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\AccessPatches;
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Access\AbstractAccessTool;
 use MauticPlugin\MauticPatchesBundle\Exception\AccessDefinitionException;
+use MauticPlugin\MauticPatchesBundle\Service\Access\AccessGuard;
 use MauticPlugin\MauticPatchesBundle\Service\Access\AccessRoleDefinition;
 
 /**
@@ -28,6 +29,21 @@ abstract class AbstractAccessWriteTool extends AbstractAccessTool
         $dryRun = $args['dryRun'] ?? true;
 
         return is_bool($dryRun) ? $dryRun : null;
+    }
+
+    /**
+     * Admin check to run BEFORE any role lookup, so a non-admin cannot learn whether a role exists.
+     *
+     * @return array<string, mixed>|null the error result, or null when the caller may write
+     */
+    protected function adminRefusal(AccessGuard $guard, ?User $caller): ?array
+    {
+        if (!$caller instanceof User) {
+            return $this->error('Unauthorized.');
+        }
+        $refusal = $guard->writeRefusal((bool) $caller->isAdmin());
+
+        return null === $refusal ? null : $this->error($refusal);
     }
 
     /**
