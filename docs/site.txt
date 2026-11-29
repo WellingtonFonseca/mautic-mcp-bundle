@@ -1,0 +1,5 @@
+titulo: Mautic MCP: guia do plugin
+marca: Mautic MCP
+submarca: Plugin do Mautic · pt-BR
+subtitulo: Guia do plugin Mautic MCP · 28/11/2026
+rodape: Fonte: plugin mautic-mcp-bundle-5 (wiki/ e Config/config.php). Os exemplos, ids, nomes e credenciais são fictícios.
