@@ -8,6 +8,7 @@ use MauticPlugin\MauticMcpBundle\Service\ClientRegistrar;
 use MauticPlugin\MauticMcpBundle\Service\OAuthMetadata;
 use MauticPlugin\MauticMcpBundle\Service\Pkce;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\InputBag;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -143,12 +144,13 @@ class PkceSubscriber implements EventSubscriberInterface
 
     private function onTokenRequest(Request $request): ?Response
     {
-        // The OAuth2 server also reads GET query parameters on the token route: check every method.
-        if ('authorization_code' !== $request->get('grant_type')) {
+        // Same source as the OAuth2 server: body on POST, query on GET. Never mix them (query could hide the real grant).
+        $bag = $this->tokenBag($request);
+        if ('authorization_code' !== $bag->get('grant_type')) {
             return null;
         }
 
-        $code = $request->get('code');
+        $code = $bag->get('code');
         if (!is_string($code) || '' === $code) {
             return null;
         }
@@ -167,7 +169,7 @@ class PkceSubscriber implements EventSubscriberInterface
         }
         $this->pkce->burn($code);
 
-        $verifier = $request->get('code_verifier');
+        $verifier = $bag->get('code_verifier');
         if (!is_string($verifier) || !$this->pkce->verify($challenge, $verifier)) {
             return $this->error('invalid_grant', 'The code_verifier does not match the code_challenge.');
         }
@@ -180,9 +182,14 @@ class PkceSubscriber implements EventSubscriberInterface
      */
     private function tokenClientId(Request $request): ?string
     {
-        $clientId = $request->get('client_id') ?? $request->getUser();
+        $clientId = $this->tokenBag($request)->get('client_id') ?? $request->getUser();
 
         return is_string($clientId) && '' !== $clientId ? $clientId : null;
+    }
+
+    private function tokenBag(Request $request): InputBag
+    {
+        return $request->isMethod('POST') ? $request->request : $request->query;
     }
 
     private function error(string $error, string $description): JsonResponse
