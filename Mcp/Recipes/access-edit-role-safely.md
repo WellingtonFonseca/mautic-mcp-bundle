@@ -9,7 +9,7 @@ description: Change one role with a dry-run first: read the definition, send the
 Change the description, admin flag or permissions of ONE existing role on one instance. To copy roles between instances use `access-clone-roles`.
 
 ## You need
-- MCP connection as an admin user, with the Patches plugin (`access_role_update` exists only then).
+- MCP connection as an admin user.
 - Remember: `permissions`, when sent, REPLACES the whole matrix. Start from the current matrix and change it; never send only the new permission.
 
 ## Steps

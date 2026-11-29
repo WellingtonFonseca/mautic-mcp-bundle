@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\AccessPatches;
+namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\Access;
 
-use MauticPlugin\MauticPatchesBundle\Exception\AccessDefinitionException;
+use MauticPlugin\MauticMcpBundle\Exception\AccessDefinitionException;
 
 class AccessUserUpdateTool extends AbstractAccessUserWriteTool
 {

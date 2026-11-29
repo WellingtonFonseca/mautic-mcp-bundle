@@ -11,7 +11,7 @@ use Mautic\PluginBundle\Entity\Integration;
 use Mautic\PluginBundle\Entity\Plugin;
 
 /**
- * Same data and permission as GET /api/plugins-installed (MauticPatchesBundle).
+ * Same data and permission as GET /api/plugins-installed.
  */
 class ListInstalledPluginsTool implements AnnotatedToolInterface
 {

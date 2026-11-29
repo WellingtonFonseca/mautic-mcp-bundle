@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\AccessPatches;
+namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\Access;
 
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Access\AbstractAccessTool;
-use MauticPlugin\MauticPatchesBundle\Exception\AccessDefinitionException;
-use MauticPlugin\MauticPatchesBundle\Service\Access\AccessGuard;
-use MauticPlugin\MauticPatchesBundle\Service\Access\AccessRoleDefinition;
+use MauticPlugin\MauticMcpBundle\Exception\AccessDefinitionException;
+use MauticPlugin\MauticMcpBundle\Service\Access\AccessGuard;
+use MauticPlugin\MauticMcpBundle\Service\Access\AccessRoleDefinition;
 
 /**
- * Shared by the role write tools (need the Patches plugin). They call the same services as the /api/access routes, so the guards
+ * Shared by the role write tools (need the MCP plugin). They call the same services as the /api/access routes, so the guards
  * (admin only, no self-demotion, no last admin) and the audit entry are the API's. dryRun is true unless the caller says false.
  */
 abstract class AbstractAccessWriteTool extends AbstractAccessTool

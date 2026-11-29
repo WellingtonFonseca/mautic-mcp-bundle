@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\AccessPatches;
+namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\Access;
 
 class AccessUserCreateTool extends AbstractAccessUserWriteTool
 {

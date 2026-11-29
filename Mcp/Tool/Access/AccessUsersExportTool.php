@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\AccessPatches;
+namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\Access;
 
 use Mautic\CoreBundle\Helper\UserHelper;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Access\AbstractAccessTool;
-use MauticPlugin\MauticPatchesBundle\Exception\AccessDefinitionException;
-use MauticPlugin\MauticPatchesBundle\Service\Access\AccessUserDefinition;
+use MauticPlugin\MauticMcpBundle\Exception\AccessDefinitionException;
+use MauticPlugin\MauticMcpBundle\Service\Access\AccessUserDefinition;
 
 /**
- * Needs the Patches plugin; registered in Config/services.php only when it exists.
+ * Needs the MCP plugin; registered in Config/services.php only when it exists.
  */
 class AccessUsersExportTool extends AbstractAccessTool
 {

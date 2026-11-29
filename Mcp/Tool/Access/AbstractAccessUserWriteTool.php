@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\AccessPatches;
+namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\Access;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Mautic\UserBundle\Entity\User;
-use MauticPlugin\MauticPatchesBundle\Exception\AccessDefinitionException;
-use MauticPlugin\MauticPatchesBundle\Service\Access\AccessGuard;
-use MauticPlugin\MauticPatchesBundle\Service\Access\AccessUserDefinition;
+use MauticPlugin\MauticMcpBundle\Exception\AccessDefinitionException;
+use MauticPlugin\MauticMcpBundle\Service\Access\AccessGuard;
+use MauticPlugin\MauticMcpBundle\Service\Access\AccessUserDefinition;
 
 /**
- * Shared by the user write tools (need the Patches plugin). They call the same service as the /api/access/users routes, so the
+ * Shared by the user write tools (need the MCP plugin). They call the same service as the /api/access/users routes, so the
  * guards (admin only, no self delete/deactivate, no own admin removal, not the last active admin) and the audit entry are the API's.
  * dryRun is true unless the caller says false. No input or output carries a plain password; only an already-hashed passwordHash goes in.
  */

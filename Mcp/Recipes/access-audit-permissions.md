@@ -10,7 +10,7 @@ Answer "who can do X?" (e.g. delete contacts, edit roles) on one instance. Read-
 
 ## You need
 - MCP connection to the instance with a user that can view users and roles (`user:users:view`, `user:roles:view`).
-- The permission as "bundle:level:name", e.g. `lead:leads:deleteother`, `user:roles:edit`. If unsure of the name, call `access_permissions_catalog` `{}` (needs the Patches plugin) and pick it from "bundle:level" => names.
+- The permission as "bundle:level:name", e.g. `lead:leads:deleteother`, `user:roles:edit`. If unsure of the name, call `access_permissions_catalog` `{}` and pick it from "bundle:level" => names.
 
 ## Steps
 1. `access_users_list` `{"active": true, "limit": 200}` (no paging: if `total` is greater than the count returned, call it once per role with `roleName`; if one role still has `total` greater than 200, split further with `search`). Only active users matter for "who can now"; run again with `"active": false` if the user wants inactive ones too. Keep id, username and role.

@@ -10,7 +10,6 @@ Make the users of a TARGET instance equal to the users of a SOURCE (model) insta
 
 ## You need
 - MCP connections to SOURCE and TARGET, both as an admin user (the export carries password hashes).
-- The Patches plugin on both. If `access_users_export` is missing from `tools/list`, stop and tell the user.
 - Roles must exist on TARGET first.
 - Never copy tokens, API keys or plain passwords: the tools do not return them, do not ask for them. The hash is never shown to the user; do not print it in your answer.
 
@@ -34,5 +33,4 @@ Make the users of a TARGET instance equal to the users of a SOURCE (model) insta
 - `skipReasons` "email used twice": two users share an e-mail on the source; the user must fix it there. Other users are still applied.
 - `blockedBy` not empty: nothing is saved (guards run in the dryRun too): no deactivating yourself, no removing your own admin role, never leave no active admin. Read the messages, tell the user.
 - Admin-only / permission error: the connection is not an admin; stop and tell the user which instance.
-- Tool not found: Patches plugin missing.
 - Never delete users to "clean up" `onlyOnTarget` without the user's explicit OK; `access_user_delete` needs a dryRun first and `confirmUsername`.

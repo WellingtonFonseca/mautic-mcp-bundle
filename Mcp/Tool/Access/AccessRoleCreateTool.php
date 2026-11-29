@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\AccessPatches;
+namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\Access;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Mautic\CoreBundle\Helper\UserHelper;
 use Mautic\UserBundle\Entity\Role;
-use MauticPlugin\MauticPatchesBundle\Service\Access\AccessGuard;
-use MauticPlugin\MauticPatchesBundle\Service\Access\AccessRoleDefinition;
+use MauticPlugin\MauticMcpBundle\Service\Access\AccessGuard;
+use MauticPlugin\MauticMcpBundle\Service\Access\AccessRoleDefinition;
 
 class AccessRoleCreateTool extends AbstractAccessWriteTool
 {

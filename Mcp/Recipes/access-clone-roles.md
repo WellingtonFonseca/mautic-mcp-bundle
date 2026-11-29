@@ -10,7 +10,6 @@ Make the roles of a TARGET instance (e.g. 8081) equal to those of a SOURCE (mode
 
 ## You need
 - MCP connections to SOURCE and TARGET, both as an admin user.
-- The Patches plugin on both (the `access_*` write/export tools exist only then). If `access_roles_export` is missing from `tools/list`, stop: tell the user the Patches plugin is not installed on that instance.
 - Apply means "make equal to the model" (mode `replace`): permissions the target role has and the model does not are REMOVED.
 
 ## Steps
@@ -33,5 +32,4 @@ Make the roles of a TARGET instance (e.g. 8081) equal to those of a SOURCE (mode
 - `unknownPermissions` not empty: the target does not know those permissions (plugin missing or other version). Without `strict` they are skipped and the rest is saved. Ask the user whether that is fine; if not, install the plugin on the target first or use `strict: true`.
 - "Role is twice in the request" / export fails because two roles share a name: fix the names on the SOURCE first.
 - Permission error / "admin only": the connection is not an admin; stop and tell the user which instance.
-- Tool not found: Patches plugin missing on that instance (see "You need").
 - A second apply after success must report no change. If it does not, run step 7 and show the user the difference; do not loop applies.

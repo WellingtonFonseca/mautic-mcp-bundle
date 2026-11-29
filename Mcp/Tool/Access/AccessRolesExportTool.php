@@ -2,16 +2,17 @@
 
 declare(strict_types=1);
 
-namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\AccessPatches;
+namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\Access;
 
 use Mautic\CoreBundle\Security\Permissions\CorePermissions;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Access\AbstractAccessTool;
-use MauticPlugin\MauticPatchesBundle\Service\Access\AccessRoleDefinition;
+use MauticPlugin\MauticMcpBundle\Exception\AccessDefinitionException;
+use MauticPlugin\MauticMcpBundle\Service\Access\AccessRoleDefinition;
 
 /**
- * Needs the Patches plugin (AccessRoleDefinition); registered in Config/services.php only when it exists.
+ * Needs the MCP plugin; registered in Config/services.php only when it exists.
  */
-class AccessPermissionsCatalogTool extends AbstractAccessTool
+class AccessRolesExportTool extends AbstractAccessTool
 {
     public function __construct(private AccessRoleDefinition $roles, private CorePermissions $permissions)
     {
@@ -19,12 +20,12 @@ class AccessPermissionsCatalogTool extends AbstractAccessTool
 
     public function name(): string
     {
-        return 'access_permissions_catalog';
+        return 'access_roles_export';
     }
 
     public function description(): string
     {
-        return 'Catalog of the permissions this Mautic accepts in a role: "bundle:level" => list of permission names (GET /api/access/permissions). Only enabled plugins appear. Read-only: changes nothing. Needs user:roles:view.';
+        return 'Export ALL roles as one portable JSON (format, exportedAt, roles[] with name, description, isAdmin, permissions) to copy them to another Mautic (GET /api/access/roles/definitions). Read-only: changes nothing. Needs user:roles:view. Fails if two roles share a name.';
     }
 
     public function inputSchema(): array
@@ -41,6 +42,10 @@ class AccessPermissionsCatalogTool extends AbstractAccessTool
             return $this->error($bad);
         }
 
-        return $this->ok(['permissions' => (object) $this->roles->catalog()]);
+        try {
+            return $this->ok($this->roles->exportAll());
+        } catch (AccessDefinitionException $e) {
+            return $this->error($e->getMessage());
+        }
     }
 }

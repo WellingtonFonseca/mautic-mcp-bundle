@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\AccessPatches;
+namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\Access;
 
 use Mautic\CoreBundle\Helper\UserHelper;
-use MauticPlugin\MauticPatchesBundle\Service\Access\AccessRoleDefinition;
+use MauticPlugin\MauticMcpBundle\Service\Access\AccessRoleDefinition;
 
 class AccessRoleApplyDefinitionTool extends AbstractAccessWriteTool
 {
