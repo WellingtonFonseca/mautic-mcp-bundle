@@ -80,11 +80,9 @@ class AccessRoleDeleteTool extends AbstractAccessWriteTool
         if ([] !== $users) {
             $blocked[] = sprintf('%d user(s) still have this role: move them first.', count($users));
         }
-        $clients = $this->em->createQueryBuilder()->select('c.name')->from(Client::class, 'c')
-            ->where('c.role = :role')->setParameter('role', $role)->orderBy('c.name')
-            ->getQuery()->getSingleColumnResult();
+        $clients = $this->em->getRepository(Client::class)->findBy(['role' => $role], ['name' => 'ASC']);
         if ([] !== $clients) {
-            $blocked[] = sprintf('API credential(s) still use this role: %s. Change their role first.', implode(', ', array_map('strval', $clients)));
+            $blocked[] = sprintf('API credential(s) still use this role: %s. Change their role first.', implode(', ', array_map(static fn (Client $c): string => (string) $c->getName(), $clients)));
         }
         $before = 0;
         $after  = 0;
