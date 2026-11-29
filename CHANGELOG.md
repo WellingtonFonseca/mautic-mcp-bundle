@@ -8,6 +8,7 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 <!-- v0.9.0 -->
 <!-- v0.10.0 -->
 <!-- v0.10.1 -->
+<!-- v0.11.0 -->
 - Login OAuth2 do MCP agora aceita PKCE S256 e anuncia isso na ficha do servidor de login. Código pedido com code_challenge plain é recusado; credenciais feitas à mão (como a do n8n), sem PKCE, continuam funcionando
 - Novas receitas MCP para a IA seguir (cookbook_recipes e prompts): access-clone-roles, access-clone-users, access-audit-permissions e access-edit-role-safely. Clonam papéis e usuários de uma instância modelo para outra, auditam permissões e editam um papel com segurança
 - As ferramentas MCP de acessos agora funcionam só com o plugin MCP: as rotas /api/access/* passaram do plugin Patches para cá, e o Patches não é mais necessário
