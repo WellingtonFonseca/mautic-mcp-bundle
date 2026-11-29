@@ -1,7 +1,7 @@
 # MauticMcpBundle (the MCP plugin)
 
-`mautic-mcp-bundle-5` will own the one MCP endpoint `POST /api/mcp` of each Mautic instance, so an AI agent (an n8n AI Agent) works with Mautic through OAuth2.
-Today the plugin is a skeleton: it has NO action and NO route. It only installs, shows its tile and a settings modal.
+`mautic-mcp-bundle-5` owns the one MCP endpoint `POST /api/mcp` of each Mautic instance, so an AI agent (an n8n AI Agent) works with Mautic through OAuth2.
+It serves tools (read and write, access tools need the Patches plugin), recipes as prompts, OAuth2 discovery and a settings modal.
 Must not break: the modal of the other plugins and every other page (the scripts it injects run on every page).
 
 ## Design decisions
@@ -11,9 +11,11 @@ Must not break: the modal of the other plugins and every other page (the scripts
 - Without this plugin, the other plugins work as before. Without them, this plugin lists only its own tools.
 - The firewall `api` of Mautic covers `^/api`: a route under `/api/mcp` gets the OAuth2 Bearer check with no extra code.
 - n8n connects one MCP Client node per instance (one URL, one OAuth2 credential each). The tools come from the server.
-- Not decided yet: the grant types of Mautic 5.2 OAuth2, the tool list (read tools first), the event the other plugins answer.
 - Every tool that writes or deletes must implement `AnnotatedToolInterface` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint). `tools/list` emits `annotations` only when the array is not empty. Without it, MCP clients assume the tool is not read-only and cannot ask before writes.
 - The "Ativo" switch of the modal switches nothing today. It may become the off switch of `/api/mcp`.
+
+- Recipes are Markdown files in `Mcp/Recipes/`. Each one must be registered by name in `Config/services.php` (`MarkdownPrompt`, tag `mautic_mcp.prompt`); a file not listed there is never served.
+- Access recipes follow Wellington's decisions (WEL-935): clone keeps the same password, no history, "apply" = make the target equal to the model.
 
 ## Files
 

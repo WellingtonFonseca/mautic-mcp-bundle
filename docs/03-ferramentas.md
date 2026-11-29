@@ -36,6 +36,7 @@ grupo: Ferramentas
 | `access_user_send_password_reset` | Envia o e-mail de troca de senha a um usuário (`username`). Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
 
 - As ferramentas marcadas "Sim" gravam dados; as demais só leem.
+- Receitas de acessos: `access-clone-roles`, `access-clone-users`, `access-audit-permissions` e `access-edit-role-safely` (clonar papéis e usuários de uma instância modelo, auditar permissões, editar um papel com segurança).
 - As receitas também aparecem como **prompts** MCP (`prompts/list`, `prompts/get`).
 - Os plugins parceiros somam as suas ferramentas à lista (por exemplo, as de Custom Objects).
 
