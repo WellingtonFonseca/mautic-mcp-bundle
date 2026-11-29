@@ -37,7 +37,7 @@ Must not break: the modal of the other plugins and every other page (the scripts
 - The 401 of `/api/mcp` (only that route) gets `WWW-Authenticate: Bearer resource_metadata="..."` from `WwwAuthenticateSubscriber`. Other `/api` 401s are unchanged.
 - No dynamic client registration (no `registration_endpoint`): OAuth2 clients are created by hand in Mautic. No secret in the documents.
 - Integration unpublished: the metadata routes return 404 and the header is not sent.
-- `code_challenge_methods_supported` is left out on purpose: Mautic's OAuth2 (FOSOAuthServer) does not check PKCE.
+- `code_challenge_methods_supported` announces S256 only. Mautic's OAuth2 (FOSOAuthServer) does not check PKCE: `PkceSubscriber` does. Codes issued without `code_challenge` stay valid (hand-made clients, e.g. n8n).
 
 ## The settings modal
 
