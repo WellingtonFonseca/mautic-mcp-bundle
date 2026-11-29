@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\AccessPatches;
+
+use Doctrine\ORM\EntityManagerInterface;
+use Mautic\CoreBundle\Helper\UserHelper;
+use Mautic\CoreBundle\Model\AuditLogModel;
+use Mautic\UserBundle\Entity\Role;
+use Mautic\UserBundle\Entity\User;
+use Mautic\UserBundle\Model\RoleModel;
+use MauticPlugin\MauticPatchesBundle\Service\Access\AccessGuard;
+
+class AccessRoleDeleteTool extends AbstractAccessWriteTool
+{
+    public function __construct(
+        private EntityManagerInterface $em,
+        private RoleModel $roleModel,
+        private AuditLogModel $auditLog,
+        private AccessGuard $guard,
+        private UserHelper $userHelper
+    ) {
+    }
+
+    public function name(): string
+    {
+        return 'access_role_delete';
+    }
+
+    public function description(): string
+    {
+        return 'DELETES a role (irreversible, no history) by exact "name"; "confirmName" must equal it. Refused when users still have the role, when it is your own role, or when it would leave no active admin. dryRun is true by default: deletes nothing and returns what would be refused (blockedBy). The guards run in a dryRun too. Writes an audit entry when deleted. Admin caller only.';
+    }
+
+    public function annotations(): array
+    {
+        return ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false];
+    }
+
+    public function inputSchema(): array
+    {
+        return [
+            'type'                 => 'object',
+            'properties'           => [
+                'name'        => ['type' => 'string', 'description' => 'Exact role name.'],
+                'confirmName' => ['type' => 'string', 'description' => 'Must equal "name".'],
+                'dryRun'      => self::dryRunProperty(),
+            ],
+            'required'             => ['name', 'confirmName'],
+            'additionalProperties' => false,
+        ];
+    }
+
+    public function call(array $args): array
+    {
+        if ($bad = $this->unknownArgs($args, ['name', 'confirmName', 'dryRun'])) {
+            return $this->error($bad);
+        }
+        $dryRun = $this->dryRun($args);
+        if (!is_string($args['name'] ?? null) || '' === trim($args['name']) || null === $dryRun) {
+            return $this->error('"name" is required; dryRun must be a boolean.');
+        }
+        $caller = $this->userHelper->getUser();
+        if (!$caller instanceof User) {
+            return $this->error('Unauthorized.');
+        }
+        if (null !== ($refusal = $this->guard->writeRefusal((bool) $caller->isAdmin()))) {
+            return $this->error($refusal);
+        }
+        if (($args['confirmName'] ?? null) !== $args['name']) {
+            return $this->error('"confirmName" must equal "name".');
+        }
+        $roles = $this->em->getRepository(Role::class)->findBy(['name' => trim($args['name'])]);
+        if ([] === $roles) {
+            return $this->error(sprintf('No role named "%s".', $args['name']));
+        }
+        if (count($roles) > 1) {
+            return $this->error(sprintf('Two roles are named "%s": rename one first.', $args['name']));
+        }
+        $role    = $roles[0];
+        $blocked = [];
+        $users   = $this->em->getRepository(User::class)->findBy(['role' => $role]);
+        if ([] !== $users) {
+            $blocked[] = sprintf('%d user(s) still have this role: move them first.', count($users));
+        }
+        $before = 0;
+        $after  = 0;
+        foreach ($this->em->getRepository(User::class)->findBy(['isPublished' => true]) as $user) {
+            $isAdmin = $user->getRole() && $user->getRole()->isAdmin();
+            $before += $isAdmin ? 1 : 0;
+            $after  += $isAdmin && $user->getRole()->getId() !== $role->getId() ? 1 : 0;
+        }
+        $callerStays = !$caller->getRole() || $caller->getRole()->getId() !== $role->getId();
+        $blocked     = array_merge($blocked, $this->guard->adminRoleBlockers(true, $callerStays, $before, $after));
+        $report      = ['dryRun' => $dryRun, 'role' => $role->getName(), 'deleted' => false, 'blockedBy' => $blocked];
+        if ($dryRun || [] !== $blocked) {
+            return $this->ok($report);
+        }
+
+        $name = (string) $role->getName();
+        $id   = (int) $role->getId();
+        $this->roleModel->deleteEntity($role);
+        $this->auditLog->writeToLog(['bundle' => 'user', 'object' => 'role', 'objectId' => $id, 'action' => 'delete', 'details' => ['name' => $name, 'source' => 'mcp:access_role_delete'], 'ipAddress' => '']);
+        $report['deleted'] = true;
+
+        return $this->ok($report);
+    }
+}

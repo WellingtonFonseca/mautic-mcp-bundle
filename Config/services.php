@@ -30,7 +30,7 @@ return function (ContainerConfigurator $configurator): void {
 
     // Tools that wrap the Patches plugin's Access services: registered only when that plugin is installed.
     if (class_exists(\MauticPlugin\MauticPatchesBundle\Service\Access\AccessRoleDefinition::class)) {
-        foreach (['AccessPermissionsCatalogTool', 'AccessRoleGetDefinitionTool', 'AccessRolesExportTool', 'AccessUsersExportTool'] as $tool) {
+        foreach (['AccessPermissionsCatalogTool', 'AccessRoleGetDefinitionTool', 'AccessRolesExportTool', 'AccessUsersExportTool', 'AccessRoleApplyDefinitionTool', 'AccessRolesApplyAllTool', 'AccessDiffTool', 'AccessRoleCreateTool', 'AccessRoleUpdateTool', 'AccessRoleDeleteTool'] as $tool) {
             $services->set('MauticPlugin\\MauticMcpBundle\\Mcp\\Tool\\AccessPatches\\'.$tool)->tag('mautic_mcp.tool');
         }
     }
