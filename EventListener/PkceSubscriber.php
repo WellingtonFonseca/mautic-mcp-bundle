@@ -26,6 +26,7 @@ class PkceSubscriber implements EventSubscriberInterface
     private const AUTHORIZE_PATH = '/oauth/v2/authorize';
     private const TOKEN_PATH     = '/oauth/v2/token';
     private const SESSION_KEY    = 'mautic_mcp_pkce';
+    private const PENDING_TTL    = 900;
 
     public function __construct(private OAuthMetadata $metadata, private Pkce $pkce)
     {
@@ -69,19 +70,26 @@ class PkceSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $pending = $request->getSession()->get(self::SESSION_KEY);
-        if (!is_array($pending)) {
+        $clientId = $request->get('client_id');
+        $all      = $request->getSession()->get(self::SESSION_KEY);
+        if (!is_string($clientId) || !is_array($all) || !is_array($all[$clientId] ?? null)) {
             return;
         }
+        $pending = $all[$clientId];
 
         parse_str((string) parse_url((string) $response->headers->get('Location'), PHP_URL_QUERY), $query);
         $code = $query['code'] ?? null;
         if (!is_string($code) || '' === $code) {
             return;
         }
+        // The redirect echoes the flow's state: a pending challenge of another flow of the same client is not ours.
+        if (($pending['state'] ?? null) !== ($query['state'] ?? null) || ($pending['at'] ?? 0) < time() - self::PENDING_TTL) {
+            return;
+        }
 
         $this->pkce->remember($code, $pending['challenge']);
-        $request->getSession()->remove(self::SESSION_KEY);
+        unset($all[$clientId]);
+        $request->getSession()->set(self::SESSION_KEY, $all);
     }
 
     private function onAuthorizeRequest(Request $request): ?Response
@@ -93,11 +101,6 @@ class PkceSubscriber implements EventSubscriberInterface
 
         $challenge = $request->get('code_challenge');
         if (null === $challenge) {
-            // The first request of a new flow (it carries client_id) drops a challenge left over from an abandoned one.
-            if (null !== $request->get('client_id')) {
-                $session->remove(self::SESSION_KEY);
-            }
-
             return null;
         }
 
@@ -108,7 +111,17 @@ class PkceSubscriber implements EventSubscriberInterface
             return $this->error('invalid_request', 'Invalid code_challenge.');
         }
 
-        $session->set(self::SESSION_KEY, ['challenge' => $challenge]);
+        $clientId = $request->get('client_id');
+        if (!is_string($clientId) || '' === $clientId) {
+            return null;
+        }
+        $state = $request->get('state');
+
+        // One pending challenge per client_id, so another authorize flow in the same session cannot clear or replace it.
+        $all = $session->get(self::SESSION_KEY);
+        $all = is_array($all) ? array_filter($all, static fn ($p) => is_array($p) && ($p['at'] ?? 0) >= time() - self::PENDING_TTL) : [];
+        $all[$clientId] = ['challenge' => $challenge, 'state' => is_string($state) ? $state : null, 'at' => time()];
+        $session->set(self::SESSION_KEY, $all);
 
         return null;
     }
@@ -124,10 +137,14 @@ class PkceSubscriber implements EventSubscriberInterface
             return null;
         }
 
-        $challenge = $this->pkce->consume($code);
+        $challenge = $this->pkce->find($code);
         if (null === $challenge) {
             return null;
         }
+        if (Pkce::BURNED === $challenge) {
+            return $this->error('invalid_grant', 'The authorization code was already used.');
+        }
+        $this->pkce->burn($code);
 
         $verifier = $request->request->get('code_verifier');
         if (!is_string($verifier) || !$this->pkce->verify($challenge, $verifier)) {

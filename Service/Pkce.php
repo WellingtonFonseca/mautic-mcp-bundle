@@ -15,6 +15,8 @@ class Pkce
 {
     public const METHOD = 'S256';
 
+    public const BURNED = '!burned';
+
     private const TTL        = 120;
     private const KEY_PREFIX = 'mcp_pkce_';
 
@@ -43,18 +45,22 @@ class Pkce
     }
 
     /**
-     * Single use: the entry is gone after this call, right or wrong. Null = the code has no challenge (hand-made client, D1).
+     * Stored challenge of the code: null = the code has no challenge (hand-made client, D1); BURNED = a token request already used it.
      */
-    public function consume(string $code): ?string
+    public function find(string $code): ?string
     {
-        $key       = self::KEY_PREFIX.hash('sha256', $code);
-        $challenge = $this->cache->get($key);
-        if (!is_string($challenge) || '' === $challenge) {
-            return null;
-        }
-        $this->cache->delete($key);
+        $value = $this->cache->get(self::KEY_PREFIX.hash('sha256', $code));
 
-        return $challenge;
+        return is_string($value) && '' !== $value ? $value : null;
+    }
+
+    /**
+     * Single attempt: after the first token request for the code, right or wrong, every later one is refused (the OAuth2 library
+     * may still accept the code, so the entry is kept as a marker instead of being deleted).
+     */
+    public function burn(string $code): void
+    {
+        $this->cache->set(self::KEY_PREFIX.hash('sha256', $code), self::BURNED, self::TTL);
     }
 
     public function verify(string $challenge, string $verifier): bool
