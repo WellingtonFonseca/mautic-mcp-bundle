@@ -7,8 +7,9 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 <!-- v0.8.0 -->
 <!-- v0.9.0 -->
 - Novas receitas MCP para a IA seguir (cookbook_recipes e prompts): access-clone-roles, access-clone-users, access-audit-permissions e access-edit-role-safely. Clonam papéis e usuários de uma instância modelo para outra, auditam permissões e editam um papel com segurança
-- Novas ferramentas MCP de escrita de papéis (exigem o plugin Patches e administrador): access_role_apply_definition e access_roles_apply_all deixam papéis iguais ao de uma instância modelo, access_diff compara papéis sem gravar, e access_role_create, access_role_update e access_role_delete criam, editam e apagam papéis. Por padrão tudo roda em simulação (dryRun); para gravar, envie dryRun false. Apagar exige confirmar o nome do papel
-- Novas ferramentas MCP de escrita de usuários (exigem o plugin Patches e administrador): access_users_apply aplica usuários de uma instância modelo mantendo a mesma senha, e access_user_create, access_user_update, access_user_set_active, access_user_delete e access_user_send_password_reset criam, editam, ativam ou desativam, apagam e enviam troca de senha. Por padrão tudo roda em simulação (dryRun); para gravar, envie dryRun false. Apagar exige confirmar o username. Criar exige a senha (passwordHash) ou sendReset true
+- As ferramentas MCP de acessos agora funcionam só com o plugin MCP: as rotas /api/access/* passaram do plugin Patches para cá, e o Patches não é mais necessário
+- Novas ferramentas MCP de escrita de papéis (exigem administrador; funcionam sem o plugin Patches): access_role_apply_definition e access_roles_apply_all deixam papéis iguais ao de uma instância modelo, access_diff compara papéis sem gravar, e access_role_create, access_role_update e access_role_delete criam, editam e apagam papéis. Por padrão tudo roda em simulação (dryRun); para gravar, envie dryRun false. Apagar exige confirmar o nome do papel
+- Novas ferramentas MCP de escrita de usuários (exigem administrador; funcionam sem o plugin Patches): access_users_apply aplica usuários de uma instância modelo mantendo a mesma senha, e access_user_create, access_user_update, access_user_set_active, access_user_delete e access_user_send_password_reset criam, editam, ativam ou desativam, apagam e enviam troca de senha. Por padrão tudo roda em simulação (dryRun); para gravar, envie dryRun false. Apagar exige confirmar o username. Criar exige a senha (passwordHash) ou sendReset true
 
 ## 2026-11-28
 <!-- v0.2.1 -->
@@ -20,7 +21,7 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 <!-- v0.6.0 -->
 - No modal do plugin, na aba Sobre, o título agora mostra o nome e a versão instalada (nome • versão)
 - Nova ferramenta MCP somente leitura list_installed_plugins: lista os plugins instalados nesta instância com a versão de cada um (nome, bundle, versão, arquivos ausentes, publicado) e a versão do Mautic, para achar instâncias com plugin desatualizado; exige a permissão de gerenciar plugins
-- Novas ferramentas MCP de leitura de acessos: papéis, permissões e usuários (listar, ver, verificar permissão); com o plugin Patches, também exportam papéis e usuários (a exportação de usuários é só para administrador)
+- Novas ferramentas MCP de leitura de acessos: papéis, permissões e usuários (listar, ver, verificar permissão); também exportam papéis e usuários, sem precisar do plugin Patches (a exportação de usuários é só para administrador)
 
 ## 2026-11-27
 - A lista de ferramentas MCP (tools/list) agora informa as anotações de cada ferramenta (somente leitura, destrutiva, idempotente, mundo aberto) para os clientes decidirem quando pedir confirmação; search_contacts é marcada como somente leitura

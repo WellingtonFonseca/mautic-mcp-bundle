@@ -18,22 +18,22 @@ grupo: Ferramentas
 | `access_user_get` | Mostra um usuário por `id` ou `username`. Nunca devolve senha, hash, token ou chave de API. Exige `user:users:view` | Não |
 | `access_user_self` | Mostra o usuário desta conexão. Não exige permissão extra | Não |
 | `access_user_check_permission` | Diz se um usuário tem cada permissão da lista `permissions` (`bundle:level:nome`). Outro usuário exige `user:users:view` | Não |
-| `access_permissions_catalog` | Catálogo das permissões aceitas em um papel. Exige `user:roles:view`. Só aparece com o plugin Patches instalado | Não |
-| `access_role_get_definition` | Exporta um papel (`name`) como definição portátil. Exige `user:roles:view`. Só com o plugin Patches | Não |
-| `access_roles_export` | Exporta todos os papéis em um JSON portátil. Exige `user:roles:view`. Só com o plugin Patches | Não |
-| `access_users_export` | Exporta os usuários (com o hash da senha, para o clone manter a senha). Só administrador. Só com o plugin Patches | Não |
-| `access_diff` | Compara papéis (`definitions`, vindos de outra instância) com os desta, sem gravar. Só administrador. Só com o plugin Patches | Não |
-| `access_role_apply_definition` | Deixa um papel igual à `definition` (`mode` replace ou merge; `strict`; `source` para o registro). Só administrador. Só com o plugin Patches. Padrão `dryRun` true (só mostra); envie `dryRun` false para gravar | Sim |
+| `access_permissions_catalog` | Catálogo das permissões aceitas em um papel. Exige `user:roles:view` | Não |
+| `access_role_get_definition` | Exporta um papel (`name`) como definição portátil. Exige `user:roles:view` | Não |
+| `access_roles_export` | Exporta todos os papéis em um JSON portátil. Exige `user:roles:view` | Não |
+| `access_users_export` | Exporta os usuários (com o hash da senha, para o clone manter a senha). Só administrador | Não |
+| `access_diff` | Compara papéis (`definitions`, vindos de outra instância) com os desta, sem gravar. Só administrador | Não |
+| `access_role_apply_definition` | Deixa um papel igual à `definition` (`mode` replace ou merge; `strict`; `source` para o registro). Só administrador. Padrão `dryRun` true (só mostra); envie `dryRun` false para gravar | Sim |
 | `access_roles_apply_all` | Igual a `access_role_apply_definition`, para vários papéis (`definitions`) de uma vez | Sim |
-| `access_role_create` | Cria um papel (`name`, `description`, `isAdmin`, `permissions`). Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
-| `access_role_update` | Edita um papel (`name`; `description`, `isAdmin`, `permissions` opcionais; `permissions` troca a matriz inteira). Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
-| `access_role_delete` | Apaga um papel (`name` e `confirmName` iguais). Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
-| `access_users_apply` | Cria ou atualiza usuários pelo `username` a partir de `definitions` (a lista `users` de `access_users_export` de outra instância), mantendo a mesma senha (`passwordHash`). `sendReset` envia troca de senha aos criados. Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
-| `access_user_create` | Cria um usuário (`username`, `email`, `roleName`; opcionais `firstName`, `lastName`, `locale`, `timezone`, `active`). Exige `passwordHash` ou `sendReset` true. Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
-| `access_user_update` | Edita um usuário pelo `username` exato; só os campos enviados mudam. Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
-| `access_user_set_active` | Ativa ou desativa um usuário (`username`, `active`). Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
-| `access_user_delete` | Apaga um usuário (`username` e `confirmUsername` iguais). Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
-| `access_user_send_password_reset` | Envia o e-mail de troca de senha a um usuário (`username`). Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
+| `access_role_create` | Cria um papel (`name`, `description`, `isAdmin`, `permissions`). Só administrador. Padrão `dryRun` true | Sim |
+| `access_role_update` | Edita um papel (`name`; `description`, `isAdmin`, `permissions` opcionais; `permissions` troca a matriz inteira). Só administrador. Padrão `dryRun` true | Sim |
+| `access_role_delete` | Apaga um papel (`name` e `confirmName` iguais). Só administrador. Padrão `dryRun` true | Sim |
+| `access_users_apply` | Cria ou atualiza usuários pelo `username` a partir de `definitions` (a lista `users` de `access_users_export` de outra instância), mantendo a mesma senha (`passwordHash`). `sendReset` envia troca de senha aos criados. Só administrador. Padrão `dryRun` true | Sim |
+| `access_user_create` | Cria um usuário (`username`, `email`, `roleName`; opcionais `firstName`, `lastName`, `locale`, `timezone`, `active`). Exige `passwordHash` ou `sendReset` true. Só administrador. Padrão `dryRun` true | Sim |
+| `access_user_update` | Edita um usuário pelo `username` exato; só os campos enviados mudam. Só administrador. Padrão `dryRun` true | Sim |
+| `access_user_set_active` | Ativa ou desativa um usuário (`username`, `active`). Só administrador. Padrão `dryRun` true | Sim |
+| `access_user_delete` | Apaga um usuário (`username` e `confirmUsername` iguais). Só administrador. Padrão `dryRun` true | Sim |
+| `access_user_send_password_reset` | Envia o e-mail de troca de senha a um usuário (`username`). Só administrador. Padrão `dryRun` true | Sim |
 
 - As ferramentas marcadas "Sim" gravam dados; as demais só leem.
 - Receitas de acessos: `access-clone-roles`, `access-clone-users`, `access-audit-permissions` e `access-edit-role-safely` (clonar papéis e usuários de uma instância modelo, auditar permissões, editar um papel com segurança).

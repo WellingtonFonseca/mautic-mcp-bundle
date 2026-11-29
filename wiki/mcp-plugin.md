@@ -1,7 +1,7 @@
 # MauticMcpBundle (the MCP plugin)
 
 `mautic-mcp-bundle-5` owns the one MCP endpoint `POST /api/mcp` of each Mautic instance, so an AI agent (an n8n AI Agent) works with Mautic through OAuth2.
-It serves tools (read and write, access tools need the Patches plugin), recipes as prompts, OAuth2 discovery and a settings modal.
+It serves tools (read and write, access tools run alone, the /api/access/* routes live here), recipes as prompts, OAuth2 discovery and a settings modal.
 Must not break: the modal of the other plugins and every other page (the scripts it injects run on every page).
 
 ## Design decisions
@@ -68,3 +68,7 @@ The three other plugins have a copy of this tab with their own prefix (../wiki/p
 - The tile icon is `Assets/img/mauticmcp.png`, not `icon.png`. A test checks that the two files are the same.
 - A callback or id without the `mcp` prefix can clash with the patches plugin: its scripts run on the same pages.
 - `getDescription()` must stay unset: core draws it above the tabs.
+
+## Access routes (/api/access/*)
+- The routes are registered in `Config/config.php` only when the Patches plugin has no `AccessRoleApiController` (`class_exists` check), so one path is never registered twice while Patches still ships its copy.
+- Do not drop the check until Patches has removed its controllers.
