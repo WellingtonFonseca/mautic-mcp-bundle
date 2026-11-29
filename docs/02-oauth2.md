@@ -19,7 +19,7 @@ grupo: Uso
 
 - Elas apontam para `/oauth/v2/authorize` e `/oauth/v2/token` do próprio Mautic. As URLs vêm de `site_url`.
 - Com a integração **despublicada**, as duas rotas devolvem 404 e o cabeçalho não é enviado.
-- O campo `code_challenge_methods_supported` fica de fora de propósito: o OAuth2 do Mautic não confere PKCE.
+- O campo `code_challenge_methods_supported` anuncia `S256`. O plugin confere o PKCE (só S256; `plain` é recusado). Código pedido sem `code_challenge` continua valendo (credenciais feitas à mão, como a do n8n).
 
 :::aviso
 Nenhum segredo aparece nesses documentos. Guarde o client id e o secret só na credencial do n8n.

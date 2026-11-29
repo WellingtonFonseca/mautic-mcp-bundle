@@ -52,8 +52,8 @@ class OAuthMetadata
     }
 
     /**
-     * Grant types are the ones a Mautic 5.2 OAuth2 client is created with. Mautic's OAuth2 (FOSOAuthServer) does not check PKCE, so
-     * code_challenge_methods_supported is left out on purpose.
+     * Grant types are the ones a Mautic 5.2 OAuth2 client is created with. Mautic's OAuth2 (FOSOAuthServer) does not check PKCE;
+     * Service/Pkce.php + EventListener/PkceSubscriber.php add S256.
      *
      * @return array<string, mixed>
      */
@@ -66,6 +66,7 @@ class OAuthMetadata
             'response_types_supported'              => ['code'],
             'grant_types_supported'                 => ['authorization_code', 'refresh_token'],
             'token_endpoint_auth_methods_supported' => ['client_secret_post'],
+            'code_challenge_methods_supported'      => [Pkce::METHOD],
         ];
     }
 }

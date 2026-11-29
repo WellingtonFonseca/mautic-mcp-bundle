@@ -8,8 +8,10 @@ use MauticPlugin\MauticMcpBundle\Mcp\Prompt\PromptInterface;
 use MauticPlugin\MauticMcpBundle\Mcp\PromptRegistry;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\ToolInterface;
 use MauticPlugin\MauticMcpBundle\Mcp\ToolRegistry;
+use MauticPlugin\MauticMcpBundle\Service\Pkce;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
+use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
 return function (ContainerConfigurator $configurator): void {
@@ -31,6 +33,7 @@ return function (ContainerConfigurator $configurator): void {
     // Recipes that use the access tools (Mcp/Recipes/*.md, read by MarkdownPrompt).
     array_map(static fn (string $mcpRecipe) => $services->set('mautic_mcp.recipe.'.$mcpRecipe, \MauticPlugin\MauticMcpBundle\Mcp\Prompt\MarkdownPrompt::class)->args([__DIR__.'/../Mcp/Recipes/'.$mcpRecipe.'.md'])->tag('mautic_mcp.prompt'), ['access-clone-roles', 'access-clone-users', 'access-audit-permissions', 'access-edit-role-safely']);
 
+    $services->set(Pkce::class)->arg('$cache', service('mautic.helper.cache_storage'));
     $services->set(ToolRegistry::class)->arg('$tools', tagged_iterator('mautic_mcp.tool'));
     $services->set(PromptRegistry::class)->arg('$prompts', tagged_iterator('mautic_mcp.prompt'));
     $services->set(JsonRpcServer::class)->arg('$version', (require __DIR__.'/config.php')['version']);
