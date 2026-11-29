@@ -27,7 +27,7 @@ $mcpAccessRoutes = class_exists('MauticPlugin\\MauticPatchesBundle\\Controller\\
 return [
     'name'        => 'Mautic MCP',
     'description' => 'Prepares Mautic to receive AI agents through the MCP protocol, at /api/mcp, with OAuth2 login.',
-    'version'     => '0.12.0',
+    'version'     => '0.13.0',
     'author'      => 'Wellington Fonseca',
     'routes'      => [
         'api' => array_merge([
