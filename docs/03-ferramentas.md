@@ -22,6 +22,12 @@ grupo: Ferramentas
 | `access_role_get_definition` | Exporta um papel (`name`) como definição portátil. Exige `user:roles:view`. Só com o plugin Patches | Não |
 | `access_roles_export` | Exporta todos os papéis em um JSON portátil. Exige `user:roles:view`. Só com o plugin Patches | Não |
 | `access_users_export` | Exporta os usuários (com o hash da senha, para o clone manter a senha). Só administrador. Só com o plugin Patches | Não |
+| `access_diff` | Compara papéis (`definitions`, vindos de outra instância) com os desta, sem gravar. Só administrador. Só com o plugin Patches | Não |
+| `access_role_apply_definition` | Deixa um papel igual à `definition` (`mode` replace ou merge; `strict`; `source` para o registro). Só administrador. Só com o plugin Patches. Padrão `dryRun` true (só mostra); envie `dryRun` false para gravar | Sim |
+| `access_roles_apply_all` | Igual a `access_role_apply_definition`, para vários papéis (`definitions`) de uma vez | Sim |
+| `access_role_create` | Cria um papel (`name`, `description`, `isAdmin`, `permissions`). Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
+| `access_role_update` | Edita um papel (`name`; `description`, `isAdmin`, `permissions` opcionais; `permissions` troca a matriz inteira). Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
+| `access_role_delete` | Apaga um papel (`name` e `confirmName` iguais). Só administrador. Só com o plugin Patches. Padrão `dryRun` true | Sim |
 
 - Todas só leem. Nenhuma altera dados.
 - As receitas também aparecem como **prompts** MCP (`prompts/list`, `prompts/get`).
