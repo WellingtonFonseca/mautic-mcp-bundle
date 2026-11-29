@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MauticPlugin\MauticMcpBundle\Mcp\Tool\Access;
 
 use Doctrine\ORM\EntityManagerInterface;
+use Mautic\ApiBundle\Entity\oAuth2\Client;
 use Mautic\CoreBundle\Helper\UserHelper;
 use Mautic\UserBundle\Entity\Role;
 use Mautic\UserBundle\Entity\User;
@@ -28,7 +29,7 @@ class AccessRoleDeleteTool extends AbstractAccessWriteTool
 
     public function description(): string
     {
-        return 'DELETES a role (irreversible, no history) by exact "name"; "confirmName" must equal it. Refused when users still have the role, when it is your own role, or when it would leave no active admin. dryRun is true by default: deletes nothing and returns what would be refused (blockedBy). The guards run in a dryRun too. The core role-delete audit entry is written when deleted. Admin caller only.';
+        return 'DELETES a role (irreversible, no history) by exact "name"; "confirmName" must equal it. Refused when users or API credentials (OAuth2 clients) still have the role, when it is your own role, or when it would leave no active admin. dryRun is true by default: deletes nothing and returns what would be refused (blockedBy). The guards run in a dryRun too. The core role-delete audit entry is written when deleted. Admin caller only.';
     }
 
     public function annotations(): array
@@ -78,6 +79,12 @@ class AccessRoleDeleteTool extends AbstractAccessWriteTool
         $users   = $this->em->getRepository(User::class)->findBy(['role' => $role]);
         if ([] !== $users) {
             $blocked[] = sprintf('%d user(s) still have this role: move them first.', count($users));
+        }
+        $clients = $this->em->createQueryBuilder()->select('c.name')->from(Client::class, 'c')
+            ->where('c.role = :role')->setParameter('role', $role)->orderBy('c.name')
+            ->getQuery()->getSingleColumnResult();
+        if ([] !== $clients) {
+            $blocked[] = sprintf('API credential(s) still use this role: %s. Change their role first.', implode(', ', array_map('strval', $clients)));
         }
         $before = 0;
         $after  = 0;
