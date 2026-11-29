@@ -11,8 +11,19 @@ grupo: Ferramentas
 | `search_contacts` | Busca contatos por texto livre (`query`) ou e-mail exato (`email`). Devolve até `limit` contatos (1 a 50, padrão 10), do mais ativo ao menos | Não |
 | `list_installed_plugins` | Lista os plugins instalados na instância, com a versão, e a versão do núcleo do Mautic. Exige a permissão `plugin:plugins:manage` | Não |
 | `cookbook_recipes` | Lista as receitas (passo a passo para agentes) ou devolve o texto de uma, com `name` | Não |
+| `access_roles_list` | Lista os papéis (id, nome, descrição, admin), com filtro `search` pelo nome. Exige `user:roles:view` | Não |
+| `access_role_get` | Mostra um papel por `id` ou `name`, com a matriz de permissões. Exige `user:roles:view` | Não |
+| `access_roles_lookup` | Lista curta de papéis (id e nome) para escolher um papel. Exige `user:users:create` ou `user:users:edit` | Não |
+| `access_users_list` | Lista os usuários, com filtros `search`, `roleName` e `active`. Nunca devolve senha. Exige `user:users:view` | Não |
+| `access_user_get` | Mostra um usuário por `id` ou `username`. Nunca devolve senha, hash, token ou chave de API. Exige `user:users:view` | Não |
+| `access_user_self` | Mostra o usuário desta conexão. Não exige permissão extra | Não |
+| `access_user_check_permission` | Diz se um usuário tem cada permissão da lista `permissions` (`bundle:level:nome`). Outro usuário exige `user:users:view` | Não |
+| `access_permissions_catalog` | Catálogo das permissões aceitas em um papel. Exige `user:roles:view`. Só aparece com o plugin Patches instalado | Não |
+| `access_role_get_definition` | Exporta um papel (`name`) como definição portátil. Exige `user:roles:view`. Só com o plugin Patches | Não |
+| `access_roles_export` | Exporta todos os papéis em um JSON portátil. Exige `user:roles:view`. Só com o plugin Patches | Não |
+| `access_users_export` | Exporta os usuários (com o hash da senha, para o clone manter a senha). Só administrador. Só com o plugin Patches | Não |
 
-- As três só leem. Nenhuma altera dados.
+- Todas só leem. Nenhuma altera dados.
 - As receitas também aparecem como **prompts** MCP (`prompts/list`, `prompts/get`).
 - Os plugins parceiros somam as suas ferramentas à lista (por exemplo, as de Custom Objects).
 
