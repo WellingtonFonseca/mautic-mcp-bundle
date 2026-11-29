@@ -26,7 +26,14 @@ return function (ContainerConfigurator $configurator): void {
     // Integration/MauticMcpIntegration.php is registered in Config/config.php (services.integrations) with core's service ids, as every
     // Mautic Integration is, so autowiring does not load it.
     $services->load('MauticPlugin\\MauticMcpBundle\\', '../')
-        ->exclude('../{'.implode(',', array_merge(MauticCoreExtension::DEFAULT_EXCLUDES, ['Integration/MauticMcpIntegration.php', 'Mcp/Prompt/MarkdownPrompt.php'])).'}');
+        ->exclude('../{'.implode(',', array_merge(MauticCoreExtension::DEFAULT_EXCLUDES, ['Integration/MauticMcpIntegration.php', 'Mcp/Prompt/MarkdownPrompt.php', 'Mcp/Tool/AccessPatches'])).'}');
+
+    // Tools that wrap the Patches plugin's Access services: registered only when that plugin is installed.
+    if (class_exists(\MauticPlugin\MauticPatchesBundle\Service\Access\AccessRoleDefinition::class)) {
+        foreach (['AccessPermissionsCatalogTool', 'AccessRoleGetDefinitionTool', 'AccessRolesExportTool', 'AccessUsersExportTool'] as $tool) {
+            $services->set('MauticPlugin\\MauticMcpBundle\\Mcp\\Tool\\AccessPatches\\'.$tool)->tag('mautic_mcp.tool');
+        }
+    }
 
     $services->set(ToolRegistry::class)->arg('$tools', tagged_iterator('mautic_mcp.tool'));
     $services->set(PromptRegistry::class)->arg('$prompts', tagged_iterator('mautic_mcp.prompt'));
