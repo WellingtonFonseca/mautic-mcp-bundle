@@ -9,6 +9,8 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 <!-- v0.10.0 -->
 <!-- v0.10.1 -->
 <!-- v0.11.0 -->
+- Cadastro automático de clientes OAuth2 (RFC 7591) em /oauth/mcp/register, anunciado na ficha do servidor de login (registration_endpoint). Limite de 20 cadastros por hora por IP. Clientes cadastrados assim só usam login de usuário (nunca acesso de máquina) e o PKCE S256 é obrigatório para eles
+- Quando o token enviado é inválido ou expirou, o 401 de /api/mcp agora informa error="invalid_token" para o cliente renovar o login; a ficha também anuncia o envio do token pelo cabeçalho e o método de autenticação client_secret_basic
 - Login OAuth2 do MCP agora aceita PKCE S256 e anuncia isso na ficha do servidor de login. Código pedido com code_challenge plain é recusado; credenciais feitas à mão (como a do n8n), sem PKCE, continuam funcionando
 - Novas receitas MCP para a IA seguir (cookbook_recipes e prompts): access-clone-roles, access-clone-users, access-audit-permissions e access-edit-role-safely. Clonam papéis e usuários de uma instância modelo para outra, auditam permissões e editam um papel com segurança
 - As ferramentas MCP de acessos agora funcionam só com o plugin MCP: as rotas /api/access/* passaram do plugin Patches para cá, e o Patches não é mais necessário

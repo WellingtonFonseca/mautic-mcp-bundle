@@ -35,9 +35,10 @@ Must not break: the modal of the other plugins and every other page (the scripts
 
 - Public routes (firewall `public`): `/.well-known/oauth-protected-resource` (also `.../api/mcp`, RFC 9728) and `/.well-known/oauth-authorization-server` (RFC 8414). They point to Mautic's own `/oauth/v2/authorize` and `/oauth/v2/token`. URLs come from `site_url`.
 - The 401 of `/api/mcp` (only that route) gets `WWW-Authenticate: Bearer resource_metadata="..."` from `WwwAuthenticateSubscriber`. Other `/api` 401s are unchanged.
-- No dynamic client registration (no `registration_endpoint`): OAuth2 clients are created by hand in Mautic. No secret in the documents.
+- Dynamic client registration (RFC 7591): `POST /oauth/mcp/register` (`OAuthRegisterController`, `ClientRegistrar`), always on while published, 20/h per IP, CORS `*`. Clients are named `MCP · <name>`, have no role (never client_credentials) and are marked in plugin table `mcp_oauth_client` (created lazily, no migrations). `PkceSubscriber` requires S256 for them only (`isRegisteredClient` fails closed on DB error). Token is valid for the whole `/api` (no audience binding; `resource` ignored). No cleanup of registered clients. No secret in the documents.
+- Core `ApiSubscriber` rewraps JSON error bodies on `/oauth` paths to `{errors:[{message,code,type}]}` (PKCE errors too); status codes stay right.
 - Integration unpublished: the metadata routes return 404 and the header is not sent.
-- `code_challenge_methods_supported` announces S256 only. Mautic's OAuth2 (FOSOAuthServer) does not check PKCE: `PkceSubscriber` does. Codes issued without `code_challenge` stay valid (hand-made clients, e.g. n8n).
+- `code_challenge_methods_supported` announces S256 only. Mautic's OAuth2 (FOSOAuthServer) does not check PKCE: `PkceSubscriber` does. Codes issued without `code_challenge` stay valid for hand-made clients (e.g. n8n).
 
 ## The settings modal
 
