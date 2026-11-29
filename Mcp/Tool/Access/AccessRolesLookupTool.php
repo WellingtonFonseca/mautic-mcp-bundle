@@ -21,7 +21,7 @@ class AccessRolesLookupTool extends AbstractAccessTool
 
     public function description(): string
     {
-        return 'Short list of roles (id and name only) to pick a role, like the role select of the user form (GET /api/users/list/roles). Read-only: changes nothing. Needs user:roles:view or user:users:view.';
+        return 'Short list of roles (id and name only) to pick a role, like the role select of the user form (GET /api/users/list/roles). Read-only: changes nothing. Needs user:users:create or user:users:edit (same gate as the endpoint).';
     }
 
     public function inputSchema(): array
@@ -31,8 +31,8 @@ class AccessRolesLookupTool extends AbstractAccessTool
 
     public function call(array $args): array
     {
-        if (!$this->permissions->isGranted('user:roles:view') && !$this->permissions->isGranted('user:users:view')) {
-            return $this->error('You need user:roles:view or user:users:view.');
+        if (!$this->permissions->isGranted(['user:users:create', 'user:users:edit'], 'MATCH_ONE')) {
+            return $this->error('You need user:users:create or user:users:edit.');
         }
         if ($bad = $this->unknownArgs($args, [])) {
             return $this->error($bad);

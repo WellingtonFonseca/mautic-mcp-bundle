@@ -65,7 +65,7 @@ class AccessUserCheckPermissionTool extends AbstractAccessTool
             return $this->error('User not found.');
         }
 
-        $result = $this->permissions->isGranted($list, 'RETURN_ARRAY', $user);
+        $result = $this->permissions->isGranted($list, 'RETURN_ARRAY', $user, true);
 
         return $this->ok(['userId' => (int) $user->getId(), 'permissions' => (object) array_map('boolval', (array) $result)]);
     }
