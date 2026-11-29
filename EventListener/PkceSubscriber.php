@@ -178,11 +178,12 @@ class PkceSubscriber implements EventSubscriberInterface
     }
 
     /**
-     * client_id of a token request: form field, or the user of an HTTP Basic header (client_secret_basic).
+     * client_id of a token request: the user of an HTTP Basic header (client_secret_basic) first, then the form field.
+     * Same order as FOS OAuth2::getClientCredentials, so a conflicting body client_id cannot hide a registered client.
      */
     private function tokenClientId(Request $request): ?string
     {
-        $clientId = $this->tokenBag($request)->get('client_id') ?? $request->getUser();
+        $clientId = $request->getUser() ?? $this->tokenBag($request)->get('client_id');
 
         return is_string($clientId) && '' !== $clientId ? $clientId : null;
     }
