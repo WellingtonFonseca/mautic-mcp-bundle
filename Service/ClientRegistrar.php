@@ -91,14 +91,27 @@ class ClientRegistrar
         $clientName = trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $clientName));
         $clientName = mb_substr('' === $clientName ? 'MCP client' : $clientName, 0, 100);
 
+        // DDL first: it commits implicitly in MySQL, so it must not run inside the transaction below.
+        $this->ensureTable();
+
         $client = new Client();
         $client->setName('MCP · '.$clientName);
         $client->setRedirectUris($redirectUris);
-        $this->em->persist($client);
-        $this->em->flush();
 
-        $this->ensureTable();
-        $this->em->getConnection()->insert($this->table(), ['client_id' => $client->getId(), 'created_at' => date('Y-m-d H:i:s')]);
+        // Client row and PKCE marker are persisted together: no marker means PKCE would not be enforced.
+        $connection = $this->em->getConnection();
+        $connection->beginTransaction();
+        try {
+            $this->em->persist($client);
+            $this->em->flush();
+            $connection->insert($this->table(), ['client_id' => $client->getId(), 'created_at' => date('Y-m-d H:i:s')]);
+            $connection->commit();
+        } catch (\Throwable $e) {
+            $connection->rollBack();
+            $this->em->clear();
+
+            throw $e;
+        }
 
         return [
             'client_id'                  => $client->getPublicId(),
@@ -123,10 +136,16 @@ class ClientRegistrar
         }
 
         try {
-            return false !== $this->em->getConnection()->fetchOne('SELECT client_id FROM '.$this->table().' WHERE client_id = ?', [(int) $m[1]]);
+            $connection = $this->em->getConnection();
+            if (!$connection->createSchemaManager()->tablesExist([$this->table()])) {
+                // Table not created yet: nothing was ever registered.
+                return false;
+            }
+
+            return false !== $connection->fetchOne('SELECT client_id FROM '.$this->table().' WHERE client_id = ?', [(int) $m[1]]);
         } catch (\Throwable) {
-            // Table not created yet: nothing was ever registered.
-            return false;
+            // Fail closed: on a DB error treat the client as registered, so PKCE is still required.
+            return true;
         }
     }
 

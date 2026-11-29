@@ -143,11 +143,12 @@ class PkceSubscriber implements EventSubscriberInterface
 
     private function onTokenRequest(Request $request): ?Response
     {
-        if (!$request->isMethod('POST') || 'authorization_code' !== $request->request->get('grant_type')) {
+        // The OAuth2 server also reads GET query parameters on the token route: check every method.
+        if ('authorization_code' !== $request->get('grant_type')) {
             return null;
         }
 
-        $code = $request->request->get('code');
+        $code = $request->get('code');
         if (!is_string($code) || '' === $code) {
             return null;
         }
@@ -166,7 +167,7 @@ class PkceSubscriber implements EventSubscriberInterface
         }
         $this->pkce->burn($code);
 
-        $verifier = $request->request->get('code_verifier');
+        $verifier = $request->get('code_verifier');
         if (!is_string($verifier) || !$this->pkce->verify($challenge, $verifier)) {
             return $this->error('invalid_grant', 'The code_verifier does not match the code_challenge.');
         }
@@ -179,7 +180,7 @@ class PkceSubscriber implements EventSubscriberInterface
      */
     private function tokenClientId(Request $request): ?string
     {
-        $clientId = $request->request->get('client_id') ?? $request->getUser();
+        $clientId = $request->get('client_id') ?? $request->getUser();
 
         return is_string($clientId) && '' !== $clientId ? $clientId : null;
     }
