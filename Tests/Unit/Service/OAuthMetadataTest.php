@@ -55,13 +55,14 @@ class OAuthMetadataTest extends TestCase
         self::assertSame(['S256'], $as['code_challenge_methods_supported']);
     }
 
-    public function testNoRegistrationEndpointAndNoSecretInAnyDocument(): void
+    public function testRegistrationEndpointIsAdvertisedAuthCodeOnlyAndNoSecretInAnyDocument(): void
     {
-        $m = $this->metadata('https://mautic.example.com');
+        $m  = $this->metadata('https://mautic.example.com');
+        $as = $m->authorizationServer();
 
-        foreach ([$m->protectedResource(), $m->authorizationServer()] as $doc) {
-            self::assertArrayNotHasKey('registration_endpoint', $doc);
-        }
+        self::assertSame('https://mautic.example.com/oauth/mcp/register', $as['registration_endpoint']);
+        self::assertSame(['authorization_code', 'refresh_token'], $as['grant_types_supported']);
+        self::assertArrayNotHasKey('registration_endpoint', $m->protectedResource());
         self::assertStringNotContainsString('"secret', strtolower((string) json_encode([$m->protectedResource(), $m->authorizationServer()])));
     }
 

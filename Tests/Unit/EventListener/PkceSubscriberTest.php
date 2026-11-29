@@ -6,6 +6,7 @@ namespace MauticPlugin\MauticMcpBundle\Tests\Unit\EventListener;
 
 use Mautic\CoreBundle\Helper\CacheStorageHelper;
 use MauticPlugin\MauticMcpBundle\EventListener\PkceSubscriber;
+use MauticPlugin\MauticMcpBundle\Service\ClientRegistrar;
 use MauticPlugin\MauticMcpBundle\Service\OAuthMetadata;
 use MauticPlugin\MauticMcpBundle\Service\Pkce;
 use PHPUnit\Framework\Attributes\Group;
@@ -46,7 +47,10 @@ class PkceSubscriberTest extends TestCase
         $metadata = $this->createMock(OAuthMetadata::class);
         $metadata->method('isPublished')->willReturnCallback(fn () => $this->published);
 
-        return new PkceSubscriber($metadata, $this->pkce);
+        $registrar = $this->createMock(ClientRegistrar::class);
+        $registrar->method('isRegisteredClient')->willReturnCallback(fn (string $id) => str_starts_with($id, '7_'));
+
+        return new PkceSubscriber($metadata, $this->pkce, $registrar);
     }
 
     private function request(string $method, string $path, array $params): Request
@@ -174,5 +178,39 @@ class PkceSubscriberTest extends TestCase
         $this->published = false;
         $bad             = $this->request('GET', '/oauth/v2/authorize', ['client_id' => 'c', 'code_challenge' => 'short', 'code_challenge_method' => 'plain']);
         self::assertNull($this->onRequest($bad));
+    }
+
+    public function testAuthorizeWithoutChallengeForRegisteredClientIsInvalidRequest(): void
+    {
+        $reg = $this->request('GET', '/oauth/v2/authorize', ['client_id' => '7_abc', 'response_type' => 'code', 'state' => 's']);
+        self::assertSame('invalid_request', $this->error($this->onRequest($reg)));
+        $manual = $this->request('GET', '/oauth/v2/authorize', ['client_id' => '3_abc', 'response_type' => 'code', 'state' => 's']);
+        self::assertNull($this->onRequest($manual));
+    }
+
+    public function testRegisteredClientCodeWithoutChallengeIsInvalidGrant(): void
+    {
+        self::assertSame('invalid_grant', $this->error($this->token(['code' => 'nochallenge', 'client_id' => '7_abc'])));
+        self::assertNull($this->token(['code' => 'nochallenge', 'client_id' => '3_abc']));
+    }
+
+    public function testBasicRegisteredClientWithConflictingBodyClientIdIsStillInvalidGrant(): void
+    {
+        $r = Request::create('/oauth/v2/token', 'POST', ['grant_type' => 'authorization_code', 'code' => 'nochallenge', 'client_id' => '3_manual'], [], [], ['PHP_AUTH_USER' => '7_abc', 'PHP_AUTH_PW' => 'secret']);
+        $r->setSession($this->session);
+        self::assertSame('invalid_grant', $this->error($this->onRequest($r)));
+    }
+
+    public function testPostWithConflictingQueryUsesBodyOnly(): void
+    {
+        // Query claims a harmless grant and a manual client; the body (what the OAuth server reads) is the real request.
+        $r = Request::create('/oauth/v2/token?grant_type=refresh_token&code=other&client_id=3_manual', 'POST', ['grant_type' => 'authorization_code', 'code' => 'nochallenge', 'client_id' => '7_abc']);
+        $r->setSession($this->session);
+        self::assertSame('invalid_grant', $this->error($this->onRequest($r)));
+
+        // Body is not authorization_code: a query authorization_code must not trigger the check.
+        $r2 = Request::create('/oauth/v2/token?grant_type=authorization_code&code=x&client_id=7_abc', 'POST', ['grant_type' => 'client_credentials']);
+        $r2->setSession($this->session);
+        self::assertNull($this->onRequest($r2));
     }
 }
