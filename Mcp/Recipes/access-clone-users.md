@@ -24,7 +24,7 @@ Make the users of a TARGET instance equal to the users of a SOURCE (model) insta
 
 ## Verify
 - Step 6 shows no change.
-- TARGET `access_users_list` `{"limit": 100}` has every username of the SOURCE export (page with `offset` if more); compare `active` and role.
+- TARGET `access_users_export` `{}` (or `access_users_list` `{"limit": 200}` once per `roleName`) has every username of the SOURCE export; compare `active` and role.
 - Spot check: log in on the target with the same password as on the source (ask the user; do not do it for them).
 - Report: created, updated, unchanged, skipped (with reason), only on target.
 

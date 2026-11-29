@@ -13,7 +13,7 @@ Change the description, admin flag or permissions of ONE existing role on one in
 - Remember: `permissions`, when sent, REPLACES the whole matrix. Start from the current matrix and change it; never send only the new permission.
 
 ## Steps
-1. `access_role_get_definition` `{"name": "<role>"}`. Keep it: it is the "before" and your way back. (`access_role_get` also shows `users`, the number of users in the role.)
+1. `access_role_get_definition` `{"name": "<role>"}`. Keep it: it is the "before" and your way back. (`access_role_get` also shows `userCount`, the number of users in the role.)
 2. If a permission name is new to you: `access_permissions_catalog` `{}` to see valid "bundle:level" => names.
 3. Build the new `permissions` from the one in step 1 (add or take out names). Do not rename the role (not supported).
 4. `access_role_update` `{"name": "<role>", "permissions": <full new matrix>, "dryRun": true}` (dryRun is the default). Only send the fields you change; omitted fields keep their value.
