@@ -33,6 +33,8 @@ return function (ContainerConfigurator $configurator): void {
         foreach (['AccessPermissionsCatalogTool', 'AccessRoleGetDefinitionTool', 'AccessRolesExportTool', 'AccessUsersExportTool', 'AccessRoleApplyDefinitionTool', 'AccessRolesApplyAllTool', 'AccessDiffTool', 'AccessRoleCreateTool', 'AccessRoleUpdateTool', 'AccessRoleDeleteTool', 'AccessUsersApplyTool', 'AccessUserCreateTool', 'AccessUserUpdateTool', 'AccessUserSetActiveTool', 'AccessUserDeleteTool', 'AccessUserSendPasswordResetTool'] as $tool) {
             $services->set('MauticPlugin\\MauticMcpBundle\\Mcp\\Tool\\AccessPatches\\'.$tool)->tag('mautic_mcp.tool');
         }
+        // Recipes that use those tools (Mcp/Recipes/*.md, read by MarkdownPrompt).
+        array_map(static fn (string $mcpRecipe) => $services->set('mautic_mcp.recipe.'.$mcpRecipe, \MauticPlugin\MauticMcpBundle\Mcp\Prompt\MarkdownPrompt::class)->args([__DIR__.'/../Mcp/Recipes/'.$mcpRecipe.'.md'])->tag('mautic_mcp.prompt'), ['access-clone-roles', 'access-clone-users', 'access-audit-permissions', 'access-edit-role-safely']);
     }
 
     $services->set(ToolRegistry::class)->arg('$tools', tagged_iterator('mautic_mcp.tool'));
