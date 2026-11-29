@@ -5,6 +5,7 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 ## 2026-11-29
 <!-- v0.7.0 -->
 <!-- v0.8.0 -->
+<!-- v0.9.0 -->
 - Novas receitas MCP para a IA seguir (cookbook_recipes e prompts): access-clone-roles, access-clone-users, access-audit-permissions e access-edit-role-safely. Clonam papéis e usuários de uma instância modelo para outra, auditam permissões e editam um papel com segurança
 - Novas ferramentas MCP de escrita de papéis (exigem o plugin Patches e administrador): access_role_apply_definition e access_roles_apply_all deixam papéis iguais ao de uma instância modelo, access_diff compara papéis sem gravar, e access_role_create, access_role_update e access_role_delete criam, editam e apagam papéis. Por padrão tudo roda em simulação (dryRun); para gravar, envie dryRun false. Apagar exige confirmar o nome do papel
 - Novas ferramentas MCP de escrita de usuários (exigem o plugin Patches e administrador): access_users_apply aplica usuários de uma instância modelo mantendo a mesma senha, e access_user_create, access_user_update, access_user_set_active, access_user_delete e access_user_send_password_reset criam, editam, ativam ou desativam, apagam e enviam troca de senha. Por padrão tudo roda em simulação (dryRun); para gravar, envie dryRun false. Apagar exige confirmar o username. Criar exige a senha (passwordHash) ou sendReset true
