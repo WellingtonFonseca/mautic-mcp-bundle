@@ -20,7 +20,7 @@ class AccessDiffTool extends AbstractAccessWriteTool
 
     public function description(): string
     {
-        return 'Compare role definitions from another instance with the roles here, in "replace" mode: what an apply would create, add and remove (same report as the apply tools, with dryRun FORCED true). Read-only: saves nothing, writes no audit entry. Both instances are equal only when EVERY role has changed=false AND an empty unknownPermissions (permissions this instance does not know are skipped, so empty added/removed alone does not prove equality). Admin caller only (same guard as apply).';
+        return 'Compare role definitions from another instance with the roles here, in "replace" mode: what an apply would create, add and remove (same report as the apply tools, with dryRun FORCED true). Read-only: saves nothing, writes no audit entry. The report covers ONLY the supplied roles: roles that exist only on this instance are NOT listed, so an all-clean report does not prove the instances are equal (compare role names with the role list tool). For each supplied role, it matches only when changed=false AND unknownPermissions is empty (permissions this instance does not know are skipped, so empty added/removed alone does not prove a match). Admin caller only (same guard as apply).';
     }
 
     public function annotations(): array
