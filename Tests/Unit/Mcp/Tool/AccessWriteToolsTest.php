@@ -6,6 +6,7 @@ namespace MauticPlugin\MauticMcpBundle\Tests\Unit\Mcp\Tool;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
+use Mautic\ApiBundle\Entity\oAuth2\Client;
 use Mautic\CoreBundle\Helper\UserHelper;
 use Mautic\UserBundle\Entity\Role;
 use Mautic\UserBundle\Entity\User;
@@ -266,13 +267,15 @@ class AccessWriteToolsTest extends TestCase
         $this->assertSame('No role named "Zed".', $this->text($r));
     }
 
-    private function deleteTool(?User $caller, array $roles, array $usersWithRole, array $activeUsers, ?RoleModel $model = null): AccessRoleDeleteTool
+    private function deleteTool(?User $caller, array $roles, array $usersWithRole, array $activeUsers, ?RoleModel $model = null, array $clients = []): AccessRoleDeleteTool
     {
         $em = $this->createMock(EntityManagerInterface::class);
-        $em->method('getRepository')->willReturnCallback(function (string $class) use ($roles, $usersWithRole, $activeUsers) {
+        $em->method('getRepository')->willReturnCallback(function (string $class) use ($roles, $usersWithRole, $activeUsers, $clients) {
             $repo = $this->createMock(EntityRepository::class);
             if (Role::class === $class) {
                 $repo->method('findBy')->willReturn($roles);
+            } elseif (Client::class === $class) {
+                $repo->method('findBy')->willReturn($clients);
             } else {
                 $repo->method('findBy')->willReturnCallback(fn (array $c) => isset($c['role']) ? $usersWithRole : $activeUsers);
             }
@@ -337,6 +340,21 @@ class AccessWriteToolsTest extends TestCase
 
         $this->assertFalse($r['structuredContent']['deleted']);
         $this->assertStringContainsString('1 user(s) still have this role', $r['structuredContent']['blockedBy'][0]);
+    }
+
+    public function testDeleteDryRunBlockedByApiCredentialListsItsName(): void
+    {
+        $model = $this->createMock(RoleModel::class);
+        $model->expects($this->never())->method('deleteEntity');
+        $admin  = $this->admin();
+        $client = new Client();
+        $client->setName('Integration ERP');
+
+        $r = $this->deleteTool($admin, [$this->role(7, 'Old')], [], [$admin], $model, [$client])->call(['name' => 'Old', 'confirmName' => 'Old']);
+
+        $this->assertFalse($r['isError']);
+        $this->assertFalse($r['structuredContent']['deleted']);
+        $this->assertStringContainsString('API credential(s) still use this role: Integration ERP', implode('|', $r['structuredContent']['blockedBy']));
     }
 
     public function testDeleteOwnAdminRoleIsBlockedEvenInRealRun(): void
