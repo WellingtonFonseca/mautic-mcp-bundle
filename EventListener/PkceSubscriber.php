@@ -70,26 +70,35 @@ class PkceSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $clientId = $request->get('client_id');
+        // The consent form POST nests client_id (like FOS AuthorizeController does): fall back to the form.
+        $form     = $request->request->all('fos_oauth_server_authorize_form');
+        $clientId = $request->get('client_id') ?? ($form['client_id'] ?? null);
         $all      = $request->getSession()->get(self::SESSION_KEY);
-        if (!is_string($clientId) || !is_array($all) || !is_array($all[$clientId] ?? null)) {
+        if (!is_string($clientId) || !is_array($all)) {
             return;
         }
-        $pending = $all[$clientId];
 
         parse_str((string) parse_url((string) $response->headers->get('Location'), PHP_URL_QUERY), $query);
         $code = $query['code'] ?? null;
         if (!is_string($code) || '' === $code) {
             return;
         }
-        // The redirect echoes the flow's state: a pending challenge of another flow of the same client is not ours.
-        if (($pending['state'] ?? null) !== ($query['state'] ?? null) || ($pending['at'] ?? 0) < time() - self::PENDING_TTL) {
+        // The redirect echoes the flow's state: it picks this flow's pending challenge among the client's flows.
+        $state = $query['state'] ?? null;
+        $key   = self::key($clientId, is_string($state) ? $state : null);
+        if (!is_array($all[$key] ?? null)) {
             return;
         }
 
-        $this->pkce->remember($code, $pending['challenge']);
-        unset($all[$clientId]);
+        // Expired but matched: bind anyway (the verifier is still required), never hand out an unbound code.
+        $this->pkce->remember($code, $all[$key]['challenge']);
+        unset($all[$key]);
         $request->getSession()->set(self::SESSION_KEY, $all);
+    }
+
+    private static function key(string $clientId, ?string $state): string
+    {
+        return $clientId."\0".($state ?? '');
     }
 
     private function onAuthorizeRequest(Request $request): ?Response
@@ -117,10 +126,10 @@ class PkceSubscriber implements EventSubscriberInterface
         }
         $state = $request->get('state');
 
-        // One pending challenge per client_id, so another authorize flow in the same session cannot clear or replace it.
+        // One pending challenge per client_id + state, so another authorize flow in the same session cannot clear or replace it.
         $all = $session->get(self::SESSION_KEY);
         $all = is_array($all) ? array_filter($all, static fn ($p) => is_array($p) && ($p['at'] ?? 0) >= time() - self::PENDING_TTL) : [];
-        $all[$clientId] = ['challenge' => $challenge, 'state' => is_string($state) ? $state : null, 'at' => time()];
+        $all[self::key($clientId, is_string($state) ? $state : null)] = ['challenge' => $challenge, 'at' => time()];
         $session->set(self::SESSION_KEY, $all);
 
         return null;
