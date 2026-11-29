@@ -1,0 +1,157 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MauticPlugin\MauticMcpBundle\Service;
+
+use Doctrine\ORM\EntityManagerInterface;
+use Mautic\ApiBundle\Entity\oAuth2\Client;
+use Mautic\CoreBundle\Helper\CacheStorageHelper;
+use MauticPlugin\MauticMcpBundle\Exception\RegistrationException;
+
+/**
+ * Dynamic client registration (RFC 7591) for MCP clients. Creates a core OAuth2 client with the grants authorization_code and
+ * refresh_token only (never client_credentials) and no role (the role comes from the user who logs in). Each client created here is
+ * marked in the plugin table `mcp_oauth_client`, created on first use (the plugin has no migrations), so PkceSubscriber can require PKCE
+ * for it while hand-made clients (e.g. n8n) stay untouched.
+ */
+class ClientRegistrar
+{
+    public const RATE_LIMIT  = 20;
+    public const RATE_WINDOW = 3600;
+
+    private const TABLE      = 'mcp_oauth_client';
+    private const RATE_KEY   = 'mcp_dcr_rate_';
+    private const AUTH_POST  = 'client_secret_post';
+    private const AUTH_BASIC = 'client_secret_basic';
+
+    public const AUTH_METHODS = [self::AUTH_POST, self::AUTH_BASIC];
+    public const GRANTS       = ['authorization_code', 'refresh_token'];
+
+    public function __construct(private EntityManagerInterface $em, private CacheStorageHelper $cache)
+    {
+    }
+
+    /**
+     * Counts one registration attempt of the IP; false when the IP is over the limit.
+     */
+    public function allow(string $ip): bool
+    {
+        $key  = self::RATE_KEY.hash('sha256', $ip);
+        $hits = $this->cache->get($key);
+        $hits = is_numeric($hits) ? (int) $hits : 0;
+        if ($hits >= self::RATE_LIMIT) {
+            return false;
+        }
+        $this->cache->set($key, $hits + 1, self::RATE_WINDOW);
+
+        return true;
+    }
+
+    /**
+     * @param array<string, mixed> $metadata the decoded request body
+     *
+     * @return array<string, mixed> the RFC 7591 response
+     *
+     * @throws RegistrationException
+     */
+    public function register(array $metadata): array
+    {
+        $redirectUris = $metadata['redirect_uris'] ?? null;
+        if (!is_array($redirectUris) || [] === $redirectUris || count($redirectUris) > 10) {
+            throw new RegistrationException('invalid_redirect_uri', 'redirect_uris is required: a list of 1 to 10 URIs.');
+        }
+        foreach ($redirectUris as $uri) {
+            if (!is_string($uri) || !self::isAllowedRedirectUri($uri)) {
+                throw new RegistrationException('invalid_redirect_uri', 'Each redirect URI must be https, or http on localhost / 127.0.0.1 / [::1], without a fragment.');
+            }
+        }
+        $redirectUris = array_values(array_unique($redirectUris));
+
+        $grants = $metadata['grant_types'] ?? self::GRANTS;
+        if (!is_array($grants) || [] === $grants || array_diff($grants, self::GRANTS)) {
+            throw new RegistrationException('invalid_client_metadata', 'grant_types may only contain authorization_code and refresh_token.');
+        }
+        $grants = array_values(array_unique($grants));
+
+        $responseTypes = $metadata['response_types'] ?? ['code'];
+        if (!is_array($responseTypes) || ['code'] !== array_values(array_unique($responseTypes))) {
+            throw new RegistrationException('invalid_client_metadata', 'response_types may only be ["code"].');
+        }
+
+        $authMethod = $metadata['token_endpoint_auth_method'] ?? self::AUTH_POST;
+        if (!is_string($authMethod) || !in_array($authMethod, self::AUTH_METHODS, true)) {
+            throw new RegistrationException('invalid_client_metadata', 'token_endpoint_auth_method must be client_secret_post or client_secret_basic.');
+        }
+
+        $clientName = $metadata['client_name'] ?? 'MCP client';
+        if (!is_string($clientName)) {
+            throw new RegistrationException('invalid_client_metadata', 'client_name must be a string.');
+        }
+        $clientName = trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $clientName));
+        $clientName = mb_substr('' === $clientName ? 'MCP client' : $clientName, 0, 100);
+
+        $client = new Client();
+        $client->setName('MCP · '.$clientName);
+        $client->setRedirectUris($redirectUris);
+        $this->em->persist($client);
+        $this->em->flush();
+
+        $this->ensureTable();
+        $this->em->getConnection()->insert($this->table(), ['client_id' => $client->getId(), 'created_at' => date('Y-m-d H:i:s')]);
+
+        return [
+            'client_id'                  => $client->getPublicId(),
+            'client_secret'              => $client->getSecret(),
+            'client_id_issued_at'        => time(),
+            'client_secret_expires_at'   => 0,
+            'client_name'                => $clientName,
+            'redirect_uris'              => $redirectUris,
+            'grant_types'                => $grants,
+            'response_types'             => ['code'],
+            'token_endpoint_auth_method' => $authMethod,
+        ];
+    }
+
+    /**
+     * True when the OAuth2 client_id ("<id>_<randomId>") belongs to a client created by registration.
+     */
+    public function isRegisteredClient(string $publicClientId): bool
+    {
+        if (1 !== preg_match('/^(\d+)_/', $publicClientId, $m)) {
+            return false;
+        }
+
+        try {
+            return false !== $this->em->getConnection()->fetchOne('SELECT client_id FROM '.$this->table().' WHERE client_id = ?', [(int) $m[1]]);
+        } catch (\Throwable) {
+            // Table not created yet: nothing was ever registered.
+            return false;
+        }
+    }
+
+    public static function isAllowedRedirectUri(string $uri): bool
+    {
+        $parts = parse_url($uri);
+        if (!is_array($parts) || isset($parts['fragment']) || str_contains($uri, '#') || !isset($parts['scheme'], $parts['host']) || strlen($uri) > 2000) {
+            return false;
+        }
+        if ('https' === $parts['scheme']) {
+            return true;
+        }
+
+        return 'http' === $parts['scheme'] && in_array($parts['host'], ['localhost', '127.0.0.1', '[::1]'], true);
+    }
+
+    private function table(): string
+    {
+        return (defined('MAUTIC_TABLE_PREFIX') ? MAUTIC_TABLE_PREFIX : '').self::TABLE;
+    }
+
+    private function ensureTable(): void
+    {
+        $this->em->getConnection()->executeStatement(
+            'CREATE TABLE IF NOT EXISTS '.$this->table().' (client_id INT UNSIGNED NOT NULL PRIMARY KEY, created_at DATETIME NOT NULL) DEFAULT CHARACTER SET utf8mb4'
+        );
+    }
+}

@@ -53,6 +53,11 @@ return [
                 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\OAuthMetadataController::authorizationServerAction',
                 'method'     => 'GET',
             ],
+            'mautic_mcp_oauth_register' => [
+                'path'       => '/oauth/mcp/register',
+                'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\OAuthRegisterController::registerAction',
+                'method'     => ['POST', 'OPTIONS'],
+            ],
         ],
     ],
     'services'    => [

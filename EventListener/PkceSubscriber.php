@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MauticMcpBundle\EventListener;
 
+use MauticPlugin\MauticMcpBundle\Service\ClientRegistrar;
 use MauticPlugin\MauticMcpBundle\Service\OAuthMetadata;
 use MauticPlugin\MauticMcpBundle\Service\Pkce;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -19,7 +20,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * - /oauth/v2/authorize: code_challenge is checked and kept in the session (login and consent are separate requests).
  * - the redirect that carries `code=`: code -> challenge is stored.
  * - /oauth/v2/token (authorization_code): a code with a challenge needs the right code_verifier. A code without challenge is let
- *   through (hand-made clients, e.g. n8n). Other grants (client_credentials, refresh_token) are never touched.
+ *   through (hand-made clients, e.g. n8n). Clients made by dynamic registration (ClientRegistrar) must always use PKCE. Other grants (client_credentials, refresh_token) are never touched.
  */
 class PkceSubscriber implements EventSubscriberInterface
 {
@@ -28,7 +29,7 @@ class PkceSubscriber implements EventSubscriberInterface
     private const SESSION_KEY    = 'mautic_mcp_pkce';
     private const PENDING_TTL    = 900;
 
-    public function __construct(private OAuthMetadata $metadata, private Pkce $pkce)
+    public function __construct(private OAuthMetadata $metadata, private Pkce $pkce, private ClientRegistrar $registrar)
     {
     }
 
@@ -110,6 +111,11 @@ class PkceSubscriber implements EventSubscriberInterface
 
         $challenge = $request->get('code_challenge');
         if (null === $challenge) {
+            $clientId = $request->get('client_id');
+            if (is_string($clientId) && $this->registrar->isRegisteredClient($clientId)) {
+                return $this->error('invalid_request', 'code_challenge is required for this client (PKCE, S256).');
+            }
+
             return null;
         }
 
@@ -148,6 +154,11 @@ class PkceSubscriber implements EventSubscriberInterface
 
         $challenge = $this->pkce->find($code);
         if (null === $challenge) {
+            $clientId = $this->tokenClientId($request);
+            if (null !== $clientId && $this->registrar->isRegisteredClient($clientId)) {
+                return $this->error('invalid_grant', 'This client must use PKCE: the code was issued without a code_challenge.');
+            }
+
             return null;
         }
         if (Pkce::BURNED === $challenge) {
@@ -161,6 +172,16 @@ class PkceSubscriber implements EventSubscriberInterface
         }
 
         return null;
+    }
+
+    /**
+     * client_id of a token request: form field, or the user of an HTTP Basic header (client_secret_basic).
+     */
+    private function tokenClientId(Request $request): ?string
+    {
+        $clientId = $request->request->get('client_id') ?? $request->getUser();
+
+        return is_string($clientId) && '' !== $clientId ? $clientId : null;
     }
 
     private function error(string $error, string $description): JsonResponse
