@@ -24,6 +24,14 @@ grupo: Uso
 - Com a integração **despublicada**, as duas rotas devolvem 404 e o cabeçalho não é enviado.
 - O campo `code_challenge_methods_supported` anuncia `S256`. O plugin confere o PKCE (só S256; `plain` é recusado). Código pedido sem `code_challenge` continua valendo para credenciais feitas à mão (como a do n8n), mas não para clientes cadastrados sozinhos.
 
+## 6. Testar o login de usuário {#teste-login}
+
+O script `docs/smoke-user-login.sh` percorre o login de usuário de ponta a ponta: cadastra um cliente, abre a autorização com PKCE S256, entra com um usuário comum (sem papel de administrador) e troca o código por token.
+
+- Rode com `B=http://localhost:8080 U=usuario P=senha bash docs/smoke-user-login.sh`. Sem variáveis, usa `http://localhost:8080`, o usuário `zz-smoke` e a senha `Smoke123!`.
+- Crie um usuário por agente, com o papel mínimo. Esse usuário aparece no histórico do Mautic nas ações feitas pelo MCP.
+- O script imprime a resposta do token e a pasta temporária (criada com `mktemp -d`) onde ficam o cookie e o `client_id`/`client_secret` do teste. Apague essa pasta ao terminar.
+
 :::aviso
 Nenhum segredo aparece nesses documentos. Guarde o client id e o secret só na credencial do n8n.
 :::
