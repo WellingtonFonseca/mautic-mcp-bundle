@@ -48,6 +48,13 @@ class OAuthMetadataTest extends TestCase
         self::assertSame('https://mautic.example.com/.well-known/oauth-protected-resource/api/mcp', $m->getProtectedResourceMetadataUrl());
     }
 
+    public function testAuthorizationServerAdvertisesS256(): void
+    {
+        $as = $this->metadata('https://mautic.example.com')->authorizationServer();
+
+        self::assertSame(['S256'], $as['code_challenge_methods_supported']);
+    }
+
     public function testNoRegistrationEndpointAndNoSecretInAnyDocument(): void
     {
         $m = $this->metadata('https://mautic.example.com');
