@@ -7,6 +7,7 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 <!-- v0.3.0 -->
 <!-- v0.4.0 -->
 <!-- v0.4.1 -->
+<!-- v0.5.0 -->
 - No modal do plugin, na aba Sobre, o título agora mostra o nome e a versão instalada (nome • versão)
 - Nova ferramenta MCP somente leitura list_installed_plugins: lista os plugins instalados nesta instância com a versão de cada um (nome, bundle, versão, arquivos ausentes, publicado) e a versão do Mautic, para achar instâncias com plugin desatualizado; exige a permissão de gerenciar plugins
 
