@@ -20,6 +20,12 @@ final class SettingsCatalog
 
     private const PATCHES_PREFIXES = 'MauticPlugin\\MauticPatchesBundle\\Service\\SegmentPrefixes';
 
+    /** Class of the Patches plugin whose problem() validates the lines of each prefix key. */
+    private const PREFIX_RULES = [
+        self::CAMPAIGN_PREFIXES => 'MauticPlugin\\MauticPatchesBundle\\Service\\CampaignPrefixes',
+        self::SEGMENT_PREFIXES  => self::PATCHES_PREFIXES,
+    ];
+
     /**
      * @return array<string, array{type: string, group: string, requires: ?string, default: array<mixed>, bundle: bool}>
      */
@@ -119,5 +125,26 @@ final class SettingsCatalog
         }
 
         return self::CONTACT_COLUMNS === $key && [] === $value ? 'contact_columns needs at least one column.' : null;
+    }
+
+    /**
+     * What a write of this value would break, or null when it may be saved: the shape (see shapeProblem) and, for the prefix keys, the rules
+     * of the Patches plugin (no space and no "|" in a prefix, none repeated). Whether a column alias is a field on this instance is the
+     * writer's check (it needs the fields).
+     *
+     * @param mixed $value
+     */
+    public function writeProblem(string $key, $value): ?string
+    {
+        if (null !== $problem = $this->shapeProblem($key, $value)) {
+            return $problem;
+        }
+        $class = self::PREFIX_RULES[$key] ?? null;
+        if (null === $class || !class_exists($class)) {
+            return null;
+        }
+        $problem = $class::problem($value);
+
+        return null === $problem ? null : $key.' has a '.$problem.' prefix (a prefix has no space and no "|", and is not repeated).';
     }
 }

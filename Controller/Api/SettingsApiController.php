@@ -7,22 +7,25 @@ namespace MauticPlugin\MauticMcpBundle\Controller\Api;
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MauticMcpBundle\Exception\SettingsException;
 use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsReader;
+use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsWriter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The read-only settings routes. Only the allowlisted keys of SettingsCatalog are served; reading is for an admin, like the Configurações
- * screen.
+ * The settings routes. Only the allowlisted keys of SettingsCatalog are served; reading and writing are for an admin, like the Configurações
+ * screen. The POST routes take a JSON body and save nothing unless "dryRun" is false.
  *
  *   GET /api/settings/contact-columns
  *   GET /api/settings/prefixes?kind=campaign|segment
+ *   POST /api/settings/contact-columns   {columns[], strict=false, dryRun=true, source?}
+ *   POST /api/settings/prefixes          {kind, prefixes[], mode=replace|merge, dryRun=true, source?}
  *   GET /api/settings/export?keys=contact_columns,prefixes   (keys or group names; none = the default bundle)
  */
 class SettingsApiController extends AbstractController
 {
-    public function __construct(private SettingsReader $settings)
+    public function __construct(private SettingsReader $settings, private SettingsWriter $writer)
     {
     }
 
@@ -38,6 +41,29 @@ class SettingsApiController extends AbstractController
         return $this->guarded(fn (): array => $this->settings->prefixes(is_string($kind) && '' !== $kind ? $kind : null));
     }
 
+    public function setContactColumnsAction(Request $request): JsonResponse
+    {
+        $body   = $this->body($request);
+        $strict = $body['strict'] ?? false;
+        $dryRun = $body['dryRun'] ?? true;
+        if (!is_array($body['columns'] ?? null) || !is_bool($strict) || !is_bool($dryRun)) {
+            return $this->error('"columns" must be a list of strings; strict and dryRun booleans.', Response::HTTP_BAD_REQUEST);
+        }
+
+        return $this->guarded(fn (): array => $this->writer->setContactColumns($body['columns'], $strict, $dryRun, (string) ($body['source'] ?? '')), 'change');
+    }
+
+    public function setPrefixesAction(Request $request): JsonResponse
+    {
+        $body   = $this->body($request);
+        $dryRun = $body['dryRun'] ?? true;
+        if (!is_string($body['kind'] ?? null) || !is_array($body['prefixes'] ?? null) || !is_string($body['mode'] ?? 'replace') || !is_bool($dryRun)) {
+            return $this->error('"kind" must be campaign or segment; "prefixes" a list of strings; mode a string; dryRun a boolean.', Response::HTTP_BAD_REQUEST);
+        }
+
+        return $this->guarded(fn (): array => $this->writer->setPrefixes($body['kind'], $body['prefixes'], (string) ($body['mode'] ?? 'replace'), $dryRun, (string) ($body['source'] ?? '')), 'change');
+    }
+
     public function exportAction(Request $request): JsonResponse
     {
         $keys  = trim((string) $request->query->get('keys', ''));
@@ -49,11 +75,11 @@ class SettingsApiController extends AbstractController
     /**
      * @param callable(): array<string, mixed> $work
      */
-    private function guarded(callable $work): JsonResponse
+    private function guarded(callable $work, string $verb = 'read'): JsonResponse
     {
         $caller = $this->getUser();
         if (!$caller instanceof User || !$caller->isAdmin()) {
-            return $this->error('Only an admin can read the settings.', Response::HTTP_FORBIDDEN);
+            return $this->error('Only an admin can '.$verb.' the settings.', Response::HTTP_FORBIDDEN);
         }
 
         try {
@@ -61,6 +87,16 @@ class SettingsApiController extends AbstractController
         } catch (SettingsException $e) {
             return $this->error($e->getMessage(), $e->getStatus());
         }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function body(Request $request): array
+    {
+        $body = json_decode($request->getContent(), true);
+
+        return is_array($body) ? $body : [];
     }
 
     private function error(string $message, int $code): JsonResponse

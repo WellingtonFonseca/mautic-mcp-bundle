@@ -59,13 +59,15 @@ $mcpPatchesRoutes = class_exists('MauticPlugin\\MauticPatchesBundle\\Controller\
     ],
 ];
 
-// The read-only settings routes (see SettingsApiController): allowlisted settings only.
+// The settings routes (see SettingsApiController): allowlisted settings only.
 $mcpSettingsRoutes = (static function (): array {
     $c = 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\SettingsApiController::';
 
     return [
         'mautic_mcp_api_settings_contact_columns' => ['path' => '/settings/contact-columns', 'controller' => $c.'contactColumnsAction', 'method' => 'GET'],
         'mautic_mcp_api_settings_prefixes'        => ['path' => '/settings/prefixes', 'controller' => $c.'prefixesAction', 'method' => 'GET'],
+        'mautic_mcp_api_settings_contact_columns_set' => ['path' => '/settings/contact-columns', 'controller' => $c.'setContactColumnsAction', 'method' => 'POST'],
+        'mautic_mcp_api_settings_prefixes_set'        => ['path' => '/settings/prefixes', 'controller' => $c.'setPrefixesAction', 'method' => 'POST'],
         'mautic_mcp_api_settings_export'          => ['path' => '/settings/export', 'controller' => $c.'exportAction', 'method' => 'GET'],
     ];
 })();
@@ -73,7 +75,7 @@ $mcpSettingsRoutes = (static function (): array {
 return [
     'name'        => 'Mautic MCP',
     'description' => 'Prepares Mautic to receive AI agents through the MCP protocol, at /api/mcp, with OAuth2 login.',
-    'version'     => '0.21.0',
+    'version'     => '0.22.0',
     'author'      => 'Wellington Fonseca',
     'routes'      => [
         'api' => array_merge([

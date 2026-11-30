@@ -23,11 +23,11 @@ abstract class AbstractSettingsTool extends AbstractAccessTool
      *
      * @return array<string, mixed>
      */
-    protected function run(callable $work): array
+    protected function run(callable $work, string $verb = 'read'): array
     {
         $user = $this->userHelper->getUser();
         if (!$user || !$user->isAdmin()) {
-            return $this->error('Only an admin can read the settings.');
+            return $this->error('Only an admin can '.$verb.' the settings.');
         }
 
         try {
