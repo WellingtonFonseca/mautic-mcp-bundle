@@ -171,7 +171,7 @@ def main():
         left, panels, heads = blocks(body, is_api)
         grupo = meta.get('grupo', '')
         if grupo != cur:
-            sub = is_api and grupo != 'API'
+            sub = is_api and grupo != 'MCP'
             side.append('<div class="group"%s>%s</div>' % (' style="margin-top:10px"' if sub else '', esc(grupo)))
         cur = grupo
         if not is_api:

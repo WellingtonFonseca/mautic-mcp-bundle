@@ -3,7 +3,7 @@ id: ex-search-contacts
 titulo: Exemplo: buscar um contato
 metodo: POST
 caminho: /api/mcp
-grupo: Exemplos
+grupo: MCP
 menu: Buscar um contato
 ---
 
