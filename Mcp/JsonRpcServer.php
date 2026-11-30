@@ -61,7 +61,7 @@ class JsonRpcServer
                 $item = [
                     'name'         => $tool->name(),
                     'description'  => $tool->description(),
-                    'inputSchema'  => $tool->inputSchema(),
+                    'inputSchema'  => SchemaNormalizer::normalize($tool->inputSchema()),
                     'outputSchema' => $tool->outputSchema(),
                 ];
                 if ($tool instanceof AnnotatedToolInterface && [] !== $tool->annotations()) {
