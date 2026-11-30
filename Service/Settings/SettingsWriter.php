@@ -118,7 +118,8 @@ class SettingsWriter
         $saved = false;
         if (!$dryRun && $before !== $after) {
             try {
-                $this->configurator->mergeParameters([$key => $after]);
+                // local.php is a container parameter file: a literal "%" must be written as "%%" (the Config form does the same).
+                $this->configurator->mergeParameters([$key => array_map(static fn (string $line): string => str_replace('%', '%%', $line), $after)]);
                 $this->configurator->write();
             } catch (\RuntimeException $e) {
                 throw new SettingsException('Could not write the config file: '.$e->getMessage(), Response::HTTP_INTERNAL_SERVER_ERROR);
