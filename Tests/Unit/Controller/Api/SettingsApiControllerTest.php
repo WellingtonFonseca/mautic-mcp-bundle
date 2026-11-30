@@ -8,6 +8,7 @@ use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MauticMcpBundle\Controller\Api\SettingsApiController;
 use MauticPlugin\MauticMcpBundle\Exception\SettingsException;
 use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsReader;
+use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsReplicator;
 use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsWriter;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -19,10 +20,10 @@ class SettingsApiControllerTest extends TestCase
 {
     private function controller(SettingsReader $reader, ?bool $admin): SettingsApiController
     {
-        $c = new class($reader, $admin, $this->createMock(SettingsWriter::class)) extends SettingsApiController {
-            public function __construct(SettingsReader $r, private ?bool $admin, SettingsWriter $w)
+        $c = new class($reader, $admin, $this->createMock(SettingsWriter::class), $this->createMock(SettingsReplicator::class)) extends SettingsApiController {
+            public function __construct(SettingsReader $r, private ?bool $admin, SettingsWriter $w, SettingsReplicator $rep)
             {
-                parent::__construct($r, $w);
+                parent::__construct($r, $w, $rep);
             }
 
             protected function getUser(): ?\Symfony\Component\Security\Core\User\UserInterface
