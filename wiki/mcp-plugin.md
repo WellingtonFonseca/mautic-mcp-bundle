@@ -76,5 +76,5 @@ The three other plugins have a copy of this tab with their own prefix (../wiki/p
 - Same gate for `POST /api/segments/{id}/rebuild` and `GET /api/plugins-installed` (`$mcpPatchesRoutes`, checks Patches' `SegmentRebuildApiController`). With Patches on, its copy answers; the MCP controllers stay unrouted.
 
 ## Tool input schemas
-- `tools/list` passes every `inputSchema` through `SchemaNormalizer::normalize` (strict consumers like OpenAI via n8n reject nodes without `type`, e.g. `additionalProperties: true`, arrays without `items`).
-- Normalization is presentation only: tools never validate against it. New tools need no special schema work; `scripts/check-tool-schemas.php` checks a live server (needs a token).
+- `tools/list` passes every `inputSchema` through `SchemaNormalizer::normalize` to satisfy OpenAI STRICT mode (n8n): every object has `additionalProperties:false` and `required` lists ALL properties; optional ones accept `null`; a free-form object (no declared `properties`) is exposed as a string holding a JSON object; only OpenAI-supported keywords stay (`default` moves into the description).
+- `JsonRpcServer` runs `SchemaNormalizer::coerceArguments` (against the ORIGINAL schema) before `tool->call`: drops nulls, decodes the JSON strings; invalid JSON returns `isError` text. Tools still see the original shape, so new tools need no special schema work. Declare real `properties` instead of a free-form object when the keys are known. `scripts/check-tool-schemas.php` checks a live server (needs a token).
