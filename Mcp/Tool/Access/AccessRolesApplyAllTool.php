@@ -33,7 +33,7 @@ class AccessRolesApplyAllTool extends AbstractAccessWriteTool
         return [
             'type'                 => 'object',
             'properties'           => [
-                'definitions' => ['type' => 'array', 'items' => ['type' => 'object'], 'minItems' => 1, 'description' => 'Role definitions (name, description, isAdmin, permissions).'],
+                'definitions' => ['type' => 'array', 'items' => self::roleDefinitionSchema('One role definition.'), 'minItems' => 1, 'description' => 'Role definitions (name, description, isAdmin, permissions).'],
                 'mode'        => ['type' => 'string', 'enum' => ['replace', 'merge'], 'default' => 'replace'],
                 'dryRun'      => self::dryRunProperty(),
                 'strict'      => ['type' => 'boolean', 'default' => false, 'description' => 'true: save nothing when a permission is unknown on this instance.'],

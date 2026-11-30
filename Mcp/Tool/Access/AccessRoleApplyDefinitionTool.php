@@ -33,7 +33,7 @@ class AccessRoleApplyDefinitionTool extends AbstractAccessWriteTool
         return [
             'type'                 => 'object',
             'properties'           => [
-                'definition' => ['type' => 'object', 'description' => 'Role definition: name, description, isAdmin, permissions (bundle:level => names).'],
+                'definition' => self::roleDefinitionSchema('Role definition: name, description, isAdmin, permissions (bundle:level => names).'),
                 'mode'       => ['type' => 'string', 'enum' => ['replace', 'merge'], 'default' => 'replace'],
                 'dryRun'     => self::dryRunProperty(),
                 'strict'     => ['type' => 'boolean', 'default' => false, 'description' => 'true: save nothing when a permission is unknown on this instance.'],

@@ -33,7 +33,7 @@ class AccessDiffTool extends AbstractAccessWriteTool
         return [
             'type'                 => 'object',
             'properties'           => [
-                'definitions' => ['type' => 'array', 'items' => ['type' => 'object'], 'minItems' => 1, 'description' => 'Role definitions from the other instance (access_roles_export "roles", or one access_role_get_definition result).'],
+                'definitions' => ['type' => 'array', 'items' => self::roleDefinitionSchema('One role definition.'), 'minItems' => 1, 'description' => 'Role definitions from the other instance (access_roles_export "roles", or one access_role_get_definition result).'],
             ],
             'required'             => ['definitions'],
             'additionalProperties' => false,

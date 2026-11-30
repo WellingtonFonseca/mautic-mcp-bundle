@@ -70,4 +70,28 @@ abstract class AbstractAccessWriteTool extends AbstractAccessTool
     {
         return ['type' => 'boolean', 'default' => true, 'description' => 'Default true: only reports what would change. false saves.'];
     }
+
+    /**
+     * Explicit role definition schema (permissions: bundle:level => list of names), so strict consumers accept it.
+     *
+     * @return array<string, mixed>
+     */
+    protected static function roleDefinitionSchema(string $description): array
+    {
+        return [
+            'type'                 => 'object',
+            'description'          => $description,
+            'properties'           => [
+                'name'        => ['type' => 'string'],
+                'description' => ['type' => 'string'],
+                'isAdmin'     => ['type' => 'boolean'],
+                'permissions' => [
+                    'type'                 => 'object',
+                    'description'          => 'bundle:level => list of permission names.',
+                    'additionalProperties' => ['type' => 'array', 'items' => ['type' => 'string']],
+                ],
+            ],
+            'additionalProperties' => false,
+        ];
+    }
 }
