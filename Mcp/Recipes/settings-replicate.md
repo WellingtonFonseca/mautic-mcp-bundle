@@ -6,7 +6,7 @@ description: Copy ONE setting (or one group) from a reference instance to a targ
 # Replicate one setting from a reference instance to another
 
 ## When to use
-The user asks to make a setting of a TARGET instance equal to the REFERENCE instance: "copy the column order", "replicate the prefixes". Replicate only what was asked, one key or one group at a time; never "all settings". Keys: `contact_columns`, `campaign_prefixes`, `segment_prefixes` (group `prefixes` = both).
+The user asks to make a setting of a TARGET instance equal to the REFERENCE instance: "copy the column order", "replicate the prefixes". Replicate only what was asked, one key or one group at a time; never "all settings". Keys: `contact_columns`, `campaign_prefixes`, `segment_prefixes` (group `prefixes` = both). Groups of single values (never in a default export, ask by name): `sender` (`mailer_from_name`, `mailer_from_email`, `mailer_reply_to_email`), `locale_time` (`locale`, `default_timezone`, `date_format_full`, `date_format_short`, `date_format_dateonly`, `date_format_timeonly`), `import_export` (`contact_export_in_background`, `background_import_if_more_rows_than`, `parallel_import_limit`), `patches_flags` (`patches_segment_filters_ui`, needs the Patches plugin). Secrets (mail transport/DSN, passwords, site_url, db) do not exist in the MCP.
 
 ## You need
 - MCP connections to REFERENCE and TARGET, both as an admin user.
@@ -23,6 +23,9 @@ The user asks to make a setting of a TARGET instance equal to the REFERENCE inst
 ## Examples
 - Column order: step 1 `{"keys": ["contact_columns"]}`. A column alias that is not a contact field on the target is skipped with a warning (not an error); with `strict` the call fails instead.
 - Prefixes: step 1 `{"keys": ["prefixes"]}`; both lists come in the payload. To copy only campaign prefixes use `["campaign_prefixes"]`.
+- Sender: step 1 `{"keys": ["sender"]}`. The sender usually differs per instance: copy it only when the user says so. `mailer_reply_to_email` null = no reply-to (the target's is cleared; the diff shows it).
+- Locale and time: step 1 `{"keys": ["locale_time"]}`; a locale or timezone the target does not accept is an `error` on that key (e.g. `pt_BR`, `America/Sao_Paulo`). One key alone works too: `["default_timezone"]`.
+- Import/export: `{"keys": ["import_export"]}`. Single-value keys only support mode replace.
 
 ## On error
 - "Not in the allowlist": only the keys above exist; no secrets are ever exported.

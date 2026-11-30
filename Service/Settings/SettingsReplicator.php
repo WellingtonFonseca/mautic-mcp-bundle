@@ -54,7 +54,7 @@ class SettingsReplicator
                 if (!$this->catalog->isAvailable($key)) {
                     throw new SettingsException('Setting "'.$key.'" needs a plugin that is not installed here.', Response::HTTP_UNPROCESSABLE_ENTITY);
                 }
-                if (!is_array($settings[$key])) {
+                if (!$this->catalog->isScalar($key) && !is_array($settings[$key])) {
                     throw new SettingsException($key.' must be a list of strings.', Response::HTTP_UNPROCESSABLE_ENTITY);
                 }
                 $plan = $this->writer->plan($key, $settings[$key], $mode, $strict);

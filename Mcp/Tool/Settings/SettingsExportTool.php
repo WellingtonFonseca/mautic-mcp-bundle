@@ -21,14 +21,14 @@ class SettingsExportTool extends AbstractSettingsTool
 
     public function description(): string
     {
-        return 'Export settings as portable JSON (format, instance, exportedAt, settings{key: value}, skipped[]) to copy them to another Mautic (GET /api/settings/export). "keys" lists the settings or groups to export, e.g. ["contact_columns"] or ["prefixes"] (group of campaign_prefixes + segment_prefixes); ask for only what the user wants copied. Omitted = the default bundle (every allowlisted setting meant to be identical on all instances; per-instance settings such as the mail sender are never in it). Only allowlisted keys exist: no secrets. Read-only: changes nothing. Admin only.';
+        return 'Export settings as portable JSON (format, instance, exportedAt, settings{key: value}, skipped[]) to copy them to another Mautic (GET /api/settings/export). "keys" lists the settings or groups to export, e.g. ["contact_columns"] or ["prefixes"] (group of campaign_prefixes + segment_prefixes); ask for only what the user wants copied. Omitted = the default bundle (every allowlisted setting meant to be identical on all instances; the groups sender (mailer_from_name, mailer_from_email, mailer_reply_to_email), locale_time (locale, default_timezone, date_format_full/short/dateonly/timeonly), import_export (contact_export_in_background, background_import_if_more_rows_than, parallel_import_limit) and patches_flags (patches_segment_filters_ui) are NEVER in it: ask for them by key or group name, one group at a time). Only allowlisted keys exist: no secrets (no mailer_dsn, passwords, site_url, db_*). List keys are arrays of strings; the other keys are one value each (string, true/false, integer; mailer_reply_to_email null = none). Read-only: changes nothing. Admin only.';
     }
 
     public function inputSchema(): array
     {
         return [
             'type'                 => 'object',
-            'properties'           => ['keys' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Setting keys or group names (contact_columns, campaign_prefixes, segment_prefixes, prefixes). Omit for the default bundle.']],
+            'properties'           => ['keys' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Setting keys or group names (contact_columns, campaign_prefixes, segment_prefixes, prefixes, or the P4 groups sender, locale_time, import_export, patches_flags). Omit for the default bundle.']],
             'additionalProperties' => false,
         ];
     }

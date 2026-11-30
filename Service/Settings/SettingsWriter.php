@@ -64,14 +64,18 @@ class SettingsWriter
     /**
      * What writing $value to $key would do, without saving or touching the file (used by the replication diff). Same checks as the set calls.
      *
-     * @param array<mixed> $value
+     * @param mixed $value
      *
-     * @return array{before: string[], after: string[], warnings: string[]}
+     * @return array{before: mixed, after: mixed, warnings: string[]}
      *
      * @throws SettingsException bad value or mode, strict with unknown aliases, plugin missing
      */
-    public function plan(string $key, array $value, string $mode, bool $strict): array
+    public function plan(string $key, mixed $value, string $mode, bool $strict): array
     {
+        if ($this->catalog->isScalar($key)) {
+            return $this->planScalar($key, $value, $mode);
+        }
+
         return SettingsCatalog::CONTACT_COLUMNS === $key ? $this->planColumns($value, $strict, $mode) : $this->planPrefixes($key, $value, $mode);
     }
 
@@ -79,7 +83,7 @@ class SettingsWriter
      * Saves several planned keys with ONE write of the config file and ONE config cache refresh, then one audit entry per changed key.
      * Keys whose value does not change are not written.
      *
-     * @param array<string, array{before: string[], after: string[]}> $changes
+     * @param array<string, array{before: mixed, after: mixed}> $changes
      *
      * @return string[] the keys that were written
      *
@@ -96,7 +100,9 @@ class SettingsWriter
             $parameters = [];
             foreach ($changes as $key => $change) {
                 // local.php is a container parameter file: a literal "%" must be written as "%%" (the Config form does the same).
-                $parameters[$key] = array_map(static fn (string $line): string => str_replace('%', '%%', $line), $change['after']);
+                $parameters[$key] = is_array($change['after'])
+                    ? array_map(static fn (string $line): string => str_replace('%', '%%', $line), $change['after'])
+                    : (is_string($change['after']) ? str_replace('%', '%%', $change['after']) : $change['after']);
             }
             $this->configurator->mergeParameters($parameters);
             $this->configurator->write();
@@ -109,6 +115,23 @@ class SettingsWriter
         }
 
         return array_keys($changes);
+    }
+
+    /**
+     * One-value setting (sender, locale/time, import/export, flag): replace only; the value is checked by the catalog.
+     *
+     * @return array{before: mixed, after: mixed, warnings: string[]}
+     */
+    private function planScalar(string $key, mixed $value, string $mode): array
+    {
+        if ('replace' !== $mode) {
+            throw new SettingsException($key.' only supports mode replace.', Response::HTTP_BAD_REQUEST);
+        }
+        if (null !== $problem = $this->catalog->writeProblem($key, $value)) {
+            throw new SettingsException($problem, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return ['before' => $this->reader->value($key), 'after' => $value, 'warnings' => []];
     }
 
     /**
@@ -187,13 +210,13 @@ class SettingsWriter
     }
 
     /**
-     * @param string[] $before
-     * @param string[] $after
+     * @param mixed    $before
+     * @param mixed    $after
      * @param string[] $warnings
      *
      * @return array<string, mixed>
      */
-    private function commit(string $key, array $before, array $after, array $warnings, bool $dryRun, string $source): array
+    private function commit(string $key, mixed $before, mixed $after, array $warnings, bool $dryRun, string $source): array
     {
         $diff  = $this->diff($before, $after);
         $saved = [] !== (!$dryRun ? $this->saveAll([$key => ['before' => $before, 'after' => $after]], $source) : []);
@@ -202,13 +225,16 @@ class SettingsWriter
     }
 
     /**
-     * @param string[] $before
-     * @param string[] $after
+     * @param mixed $before
+     * @param mixed $after
      *
-     * @return array{added: string[], removed: string[], moved: array<int, array{value: string, from: int, to: int}>}
+     * @return array<string, mixed> lists: {added, removed, moved}; one-value settings: {from, to}
      */
-    public function diff(array $before, array $after): array
+    public function diff(mixed $before, mixed $after): array
     {
+        if (!is_array($before) || !is_array($after)) {
+            return ['from' => $before, 'to' => $after];
+        }
         $moved = [];
         foreach ($after as $to => $value) {
             $from = array_search($value, $before, true);
@@ -221,7 +247,7 @@ class SettingsWriter
     }
 
     /**
-     * @param array{added: string[], removed: string[], moved: array<int, mixed>} $diff
+     * @param array<string, mixed> $diff
      */
     private function audit(string $key, array $diff, string $source): void
     {
@@ -230,7 +256,7 @@ class SettingsWriter
             'object'    => 'settings',
             'objectId'  => 0,
             'action'    => 'update',
-            'details'   => ['key' => $key, 'source' => $source, 'added' => count($diff['added']), 'removed' => count($diff['removed']), 'moved' => count($diff['moved'])],
+            'details'   => ['key' => $key, 'source' => $source] + (isset($diff['added']) ? ['added' => count($diff['added']), 'removed' => count($diff['removed']), 'moved' => count($diff['moved'])] : ['from' => $diff['from'], 'to' => $diff['to']]),
             'ipAddress' => '',
         ]);
     }

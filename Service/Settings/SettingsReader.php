@@ -103,20 +103,36 @@ class SettingsReader
     /**
      * The value of one allowlisted key, in the shape a later apply takes.
      *
-     * @return string[]
+     * @return string[]|string|int|bool|null a list for the list keys; the scalar itself (null = unset reply-to) for the scalar keys
      *
      * @throws SettingsException key not in the allowlist, or its plugin is not installed
      */
-    public function value(string $key): array
+    public function value(string $key): array|string|int|bool|null
     {
         if (!$this->catalog->has($key)) {
             throw new SettingsException('Setting "'.$key.'" is not in the allowlist.', Response::HTTP_BAD_REQUEST);
         }
         if (!$this->catalog->isAvailable($key)) {
-            throw new SettingsException('Setting "'.$key.'" needs the Patches plugin, which is not installed here.', Response::HTTP_UNPROCESSABLE_ENTITY);
+            throw new SettingsException('Setting "'.$key.'" needs a plugin that is not installed here.', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        if ($this->catalog->isScalar($key)) {
+            return $this->scalarValue($key);
         }
 
         return SettingsCatalog::CONTACT_COLUMNS === $key ? $this->columnAliases() : $this->registeredPrefixes($key);
+    }
+
+    private function scalarValue(string $key): string|int|bool|null
+    {
+        $def   = $this->catalog->definition($key);
+        $value = $this->params->get($key, $def['default']);
+
+        return match ($def['type']) {
+            'bool'  => filter_var($value, FILTER_VALIDATE_BOOLEAN),
+            'int'   => (int) $value,
+            default => null === $value || '' === $value ? null : (string) $value,
+        };
     }
 
     /**

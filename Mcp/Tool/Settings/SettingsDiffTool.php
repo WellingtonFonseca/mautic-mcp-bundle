@@ -35,8 +35,8 @@ class SettingsDiffTool extends AbstractSettingsTool
             'type'                 => 'object',
             'properties'           => [
                 'settings' => ['type' => 'object', 'description' => 'The export payload exactly as settings_export returned it (settings{key: value} is what counts).'],
-                'keys'     => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Setting keys or group names to compare (contact_columns, campaign_prefixes, segment_prefixes, prefixes). Omit for every key in the payload.'],
-                'modes'    => ['type' => 'object', 'description' => 'Per key: replace (default) or merge (prefixes only). Example {"campaign_prefixes": "merge"}.'],
+                'keys'     => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Setting keys or group names to compare (contact_columns, campaign_prefixes, segment_prefixes, prefixes, or the P4 groups sender, locale_time, import_export, patches_flags). Omit for every key in the payload.'],
+                'modes'    => ['type' => 'object', 'description' => 'Per key: replace (default) or merge (prefixes only; every other key is always replace). Example {"campaign_prefixes": "merge"}.'],
                 'strict'   => ['type' => 'boolean', 'default' => false, 'description' => 'true: any problem on any key fails the whole call instead of skipping it with a warning.'],
             ],
             'required'             => ['settings'],

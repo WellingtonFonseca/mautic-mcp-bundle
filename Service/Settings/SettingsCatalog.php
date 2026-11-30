@@ -18,6 +18,8 @@ final class SettingsCatalog
     public const CAMPAIGN_PREFIXES = 'campaign_prefixes';
     public const SEGMENT_PREFIXES  = 'segment_prefixes';
 
+    public const SCALAR_TYPES = ['text', 'email', 'locale', 'timezone', 'bool', 'int'];
+
     private const PATCHES_PREFIXES = 'MauticPlugin\\MauticPatchesBundle\\Service\\SegmentPrefixes';
 
     /** Class of the Patches plugin whose problem() validates the lines of each prefix key. */
@@ -27,7 +29,7 @@ final class SettingsCatalog
     ];
 
     /**
-     * @return array<string, array{type: string, group: string, requires: ?string, default: array<mixed>, bundle: bool, mode: string}>
+     * @return array<string, array{type: string, group: string, requires: ?string, default: mixed, bundle: bool, mode: string}>
      */
     private function entries(): array
     {
@@ -42,7 +44,36 @@ final class SettingsCatalog
             self::SEGMENT_PREFIXES => [
                 'type' => 'string_list', 'group' => 'prefixes', 'requires' => self::PATCHES_PREFIXES, 'default' => [], 'bundle' => true, 'mode' => 'replace',
             ],
+            // Scalar settings (P4). Defaults are the ones of Mautic 5 core (CoreBundle/EmailBundle/LeadBundle Config/config.php). bundle=false: only on an explicit ask.
+            'mailer_from_name'      => $this->scalar('text', 'sender', 'Mautic'),
+            'mailer_from_email'     => $this->scalar('email', 'sender', 'email@yoursite.com'),
+            'mailer_reply_to_email' => $this->scalar('email', 'sender', null),
+            'locale'                => $this->scalar('locale', 'locale_time', 'en_US'),
+            'default_timezone'      => $this->scalar('timezone', 'locale_time', 'UTC'),
+            'date_format_full'      => $this->scalar('text', 'locale_time', 'F j, Y g:i a T'),
+            'date_format_short'     => $this->scalar('text', 'locale_time', 'D, M d'),
+            'date_format_dateonly'  => $this->scalar('text', 'locale_time', 'F j, Y'),
+            'date_format_timeonly'  => $this->scalar('text', 'locale_time', 'g:i a'),
+            'contact_export_in_background'        => $this->scalar('bool', 'import_export', true),
+            'background_import_if_more_rows_than' => $this->scalar('int', 'import_export', 0),
+            'parallel_import_limit'               => $this->scalar('int', 'import_export', 1),
+            'patches_segment_filters_ui'          => $this->scalar('bool', 'patches_flags', true, self::PATCHES_PREFIXES),
         ];
+    }
+
+    /**
+     * @param mixed $default
+     *
+     * @return array{type: string, group: string, requires: ?string, default: mixed, bundle: bool, mode: string}
+     */
+    private function scalar(string $type, string $group, $default, ?string $requires = null): array
+    {
+        return ['type' => $type, 'group' => $group, 'requires' => $requires, 'default' => $default, 'bundle' => false, 'mode' => 'replace'];
+    }
+
+    public function isScalar(string $key): bool
+    {
+        return in_array($this->definition($key)['type'], self::SCALAR_TYPES, true);
     }
 
     /**
@@ -59,7 +90,7 @@ final class SettingsCatalog
     }
 
     /**
-     * @return array{type: string, group: string, requires: ?string, default: array<mixed>, bundle: bool, mode: string}
+     * @return array{type: string, group: string, requires: ?string, default: mixed, bundle: bool, mode: string}
      */
     public function definition(string $key): array
     {
@@ -121,6 +152,9 @@ final class SettingsCatalog
      */
     public function shapeProblem(string $key, $value): ?string
     {
+        if ($this->isScalar($key)) {
+            return $this->scalarProblem($key, $value);
+        }
         if (!is_array($value) || !array_is_list($value)) {
             return $key.' must be a list of strings.';
         }
@@ -152,5 +186,42 @@ final class SettingsCatalog
         $problem = $class::problem($value);
 
         return null === $problem ? null : $key.' has a '.$problem.' prefix (a prefix has no space and no "|", and is not repeated).';
+    }
+
+    /**
+     * Shape check of a scalar setting: text (non-empty, at most 100 chars), email (valid; the reply-to may be null = none), locale
+     * (xx or xx_XX known to ICU), timezone (a PHP timezone identifier), bool, int (0 or more).
+     *
+     * @param mixed $value
+     */
+    private function scalarProblem(string $key, $value): ?string
+    {
+        $type = $this->definition($key)['type'];
+        if (null === $value && 'email' === $type && 'mailer_reply_to_email' === $key) {
+            return null;
+        }
+        switch ($type) {
+            case 'bool':
+                return is_bool($value) ? null : $key.' must be true or false.';
+            case 'int':
+                return is_int($value) && $value >= 0 ? null : $key.' must be an integer of 0 or more.';
+        }
+        if (!is_string($value) || '' === trim($value)) {
+            return $key.' must be a non-empty string.';
+        }
+        if (mb_strlen($value) > 100 || $value !== trim($value)) {
+            return $key.' must have at most 100 characters and no leading/trailing space.';
+        }
+        if ('email' === $type && false === filter_var($value, FILTER_VALIDATE_EMAIL)) {
+            return $key.' is not a valid email address.';
+        }
+        if ('timezone' === $type && !in_array($value, \DateTimeZone::listIdentifiers(), true)) {
+            return $key.' is not a valid timezone (e.g. America/Sao_Paulo, UTC).';
+        }
+        if ('locale' === $type && (1 !== preg_match('/^[a-z]{2,3}(_[A-Z]{2})?$/', $value) || !\Symfony\Component\Intl\Locales::exists($value))) {
+            return $key.' is not a valid locale (e.g. pt_BR, en_US).';
+        }
+
+        return null;
     }
 }
