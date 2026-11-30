@@ -46,3 +46,18 @@ As receitas são o passo a passo que a IA segue para tarefas com vários passos.
 4. `access_role_update` com `dryRun` true mostra adicionadas, removidas e usuários afetados.
 5. A IA pede OK e repete com `dryRun` false.
 6. `access_diff` confirma `changed=false`. Para desfazer, use o "antes" em `access_role_apply_definition`.
+
+### Verificar uma campanha (`campaign-health`)
+
+1. `campaign_health` com o `id` mostra a campanha, os números do período e `attention`.
+2. `active` 0 numa campanha publicada: ninguém entrou; confira os segmentos com `segment_get`.
+3. Evento com `failed` maior que 0 teve falhas; com `overdue` maior que 0 há contatos agendados no passado (o cron da campanha está atrasado ou parado).
+4. `campaign_contacts` e `contact_campaign_events` mostram quem foi afetado.
+5. A IA entrega estado, membros e uma linha por evento com problema. Só lê, não grava.
+
+### Auditar segmentos (`segments-audit`)
+
+1. `segments_list` lê todos os segmentos (repita com `start` até cobrir o `total`).
+2. Candidatos: contagem 0 ou não publicado.
+3. `segment_usage` mostra se algo usa o segmento; `segment_stats` mostra se nunca foi montado ou não teve movimento.
+4. A IA entrega os grupos: vazios e sem uso, vazios mas usados, nunca montados, não publicados. Só lê; apagar fica com você.

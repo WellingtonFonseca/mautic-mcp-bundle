@@ -27,6 +27,14 @@ grupo: Ferramentas
 | `segment_usage` | Onde o segmento é usado: campanhas, outros segmentos e e-mails, e `canDelete` (falso se outro segmento filtra por ele). Não apaga nada. Só lista o que você pode ver | Não |
 | `segment_contacts` | Contatos do segmento: só id, e-mail e nome, com o total. `manual`: `any` (padrão), `added` ou `removed`; `start`, `limit`. Exige permissão de ver segmentos e contatos | Não |
 | `contact_segments` | Segmentos de um contato (id, nome, alias). Exige `lead:leads:viewown` ou `viewother` | Não |
+| `campaigns_list` | Lista as campanhas (id, nome, publicada, categoria, datas e número de contatos atuais), por nome. Filtros `search`, `publishedOnly`, `start`, `limit` (1 a 100, padrão 20). Exige `campaign:campaigns:viewown` ou `viewother` | Não |
+| `campaign_get` | Mostra uma campanha (`id`): segmentos e formulários que a alimentam e os eventos em forma compacta. Exige `campaign:campaigns:viewown` ou `viewother` | Não |
+| `campaign_stats` | Como a campanha roda: contatos ativos e removidos e, por evento, disparados, caminho "não", falhas, agendados e atrasados. `dateFrom` e `dateTo` (AAAA-MM-DD; padrão últimos 30 dias; no máximo 366 dias) | Não |
+| `campaign_contacts` | Contatos atuais da campanha: só id, e-mail e nome, com o total. `start`, `limit`. Exige permissão de ver campanhas e de ver contatos | Não |
+| `contact_campaigns` | Campanhas em que um contato está ou esteve (id, nome, publicada, data, adicionado ou removido à mão). Exige `lead:leads:viewown` ou `viewother` | Não |
+| `contact_campaign_events` | Eventos de campanha de um contato, do mais novo ao mais antigo, com agendados. `campaignId` opcional; `start`, `limit`. Exige permissão de ver contatos e campanhas | Não |
+| `campaign_health` | Atalho: a campanha (`campaign_get`) e os números (`campaign_stats`) numa resposta, mais `attention` com os eventos que falharam ou estão atrasados | Não |
+| `contact_journey` | Atalho: segmentos, campanhas e últimos eventos de campanha de um contato (`limit`, padrão 20, máximo 100) | Não |
 | `access_users_export` | Exporta os usuários (com o hash da senha, para o clone manter a senha). Só administrador | Não |
 | `access_diff` | Compara papéis (`definitions`, vindos de outra instância) com os desta, sem gravar. Só administrador | Não |
 | `access_role_apply_definition` | Deixa um papel igual à `definition` (`mode` replace ou merge; `strict`; `source` para o registro). Só administrador. Padrão `dryRun` true (só mostra); envie `dryRun` false para gravar | Sim |
@@ -41,6 +49,7 @@ grupo: Ferramentas
 | `access_user_delete` | Apaga um usuário (`username` e `confirmUsername` iguais). Só administrador. Padrão `dryRun` true | Sim |
 | `access_user_send_password_reset` | Envia o e-mail de troca de senha a um usuário (`username`). Só administrador. Padrão `dryRun` true | Sim |
 
+- Receitas de consulta: `campaign-health` (verificar uma campanha) e `segments-audit` (auditar segmentos).
 - As ferramentas marcadas "Sim" gravam dados; as demais só leem.
 - Receitas de acessos: `access-clone-roles`, `access-clone-users`, `access-audit-permissions` e `access-edit-role-safely` (clonar papéis e usuários de uma instância modelo, auditar permissões, editar um papel com segurança).
 - As receitas também aparecem como **prompts** MCP (`prompts/list`, `prompts/get`).
