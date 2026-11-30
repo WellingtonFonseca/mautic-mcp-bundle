@@ -38,6 +38,9 @@ return function (ContainerConfigurator $configurator): void {
     // A plain string argument cannot be autowired (the launcher runs mautic:segments:update in the background).
     $services->set(SegmentRebuildLauncher::class)->args(['%kernel.project_dir%', null]);
 
+    // Core registers the columns dictionary under a service id, not its class name, so it is not autowired.
+    $services->set(\MauticPlugin\MauticMcpBundle\Service\Settings\SettingsReader::class)->arg('$columnsDictionary', service('mautic.lead.columns.dictionary'));
+
     $services->set(Pkce::class)->arg('$cache', service('mautic.helper.cache_storage'));
     $services->set(ClientRegistrar::class)->arg('$cache', service('mautic.helper.cache_storage'));
     $services->set(ToolRegistry::class)->arg('$tools', tagged_iterator('mautic_mcp.tool'));

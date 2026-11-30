@@ -59,6 +59,17 @@ $mcpPatchesRoutes = class_exists('MauticPlugin\\MauticPatchesBundle\\Controller\
     ],
 ];
 
+// The read-only settings routes (see SettingsApiController): allowlisted settings only.
+$mcpSettingsRoutes = (static function (): array {
+    $c = 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\SettingsApiController::';
+
+    return [
+        'mautic_mcp_api_settings_contact_columns' => ['path' => '/settings/contact-columns', 'controller' => $c.'contactColumnsAction', 'method' => 'GET'],
+        'mautic_mcp_api_settings_prefixes'        => ['path' => '/settings/prefixes', 'controller' => $c.'prefixesAction', 'method' => 'GET'],
+        'mautic_mcp_api_settings_export'          => ['path' => '/settings/export', 'controller' => $c.'exportAction', 'method' => 'GET'],
+    ];
+})();
+
 return [
     'name'        => 'Mautic MCP',
     'description' => 'Prepares Mautic to receive AI agents through the MCP protocol, at /api/mcp, with OAuth2 login.',
@@ -71,7 +82,7 @@ return [
                 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\McpController::endpointAction',
                 'method'     => ['POST', 'GET', 'DELETE'],
             ],
-        ], $mcpAccessRoutes, $mcpSegmentRoutes, $mcpCampaignRoutes, $mcpPatchesRoutes),
+        ], $mcpAccessRoutes, $mcpSegmentRoutes, $mcpCampaignRoutes, $mcpPatchesRoutes, $mcpSettingsRoutes),
         'public' => [
             'mautic_mcp_oauth_protected_resource' => [
                 'path'       => '/.well-known/oauth-protected-resource',
