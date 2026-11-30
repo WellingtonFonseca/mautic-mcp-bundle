@@ -5,6 +5,7 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 ## 2026-11-30
 <!-- v0.17.0 -->
 <!-- v0.18.0 -->
+<!-- v0.19.0 -->
 - As ferramentas MCP agora publicam esquemas de entrada aceitos pelo OpenAI no n8n (corrige o erro "schema must specify a type" em access_diff e outras ferramentas de acesso)
 - Novas rotas da API: POST /api/segments/{id}/rebuild (recalcula um segmento agora) e GET /api/plugins-installed (lista os plugins e a versão do Mautic), vindas do plugin Patches; só ficam ativas quando o Patches não as tem mais
 - O site de documentação do projeto agora mostra o Changelog no fim da página, igual à aba Changelog do plugin
