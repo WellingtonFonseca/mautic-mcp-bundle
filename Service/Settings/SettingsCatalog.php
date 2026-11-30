@@ -14,7 +14,7 @@ namespace MauticPlugin\MauticMcpBundle\Service\Settings;
  */
 final class SettingsCatalog
 {
-    public const CONTACT_COLUMNS  = 'contact_columns';
+    public const CONTACT_COLUMNS   = 'contact_columns';
     public const CAMPAIGN_PREFIXES = 'campaign_prefixes';
     public const SEGMENT_PREFIXES  = 'segment_prefixes';
 
