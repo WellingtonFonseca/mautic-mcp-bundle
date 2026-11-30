@@ -74,3 +74,7 @@ The three other plugins have a copy of this tab with their own prefix (../wiki/p
 - The routes are registered in `Config/config.php` only when the Patches plugin has no `AccessRoleApiController` (`class_exists` check), so one path is never registered twice while Patches still ships its copy.
 - Do not drop the check until Patches has removed its controllers.
 - Same gate for `POST /api/segments/{id}/rebuild` and `GET /api/plugins-installed` (`$mcpPatchesRoutes`, checks Patches' `SegmentRebuildApiController`). With Patches on, its copy answers; the MCP controllers stay unrouted.
+
+## Tool input schemas
+- `tools/list` passes every `inputSchema` through `SchemaNormalizer::normalize` (strict consumers like OpenAI via n8n reject nodes without `type`, e.g. `additionalProperties: true`, arrays without `items`).
+- Normalization is presentation only: tools never validate against it. New tools need no special schema work; `scripts/check-tool-schemas.php` checks a live server (needs a token).
