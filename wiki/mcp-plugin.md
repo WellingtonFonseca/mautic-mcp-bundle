@@ -73,3 +73,4 @@ The three other plugins have a copy of this tab with their own prefix (../wiki/p
 ## Access routes (/api/access/*)
 - The routes are registered in `Config/config.php` only when the Patches plugin has no `AccessRoleApiController` (`class_exists` check), so one path is never registered twice while Patches still ships its copy.
 - Do not drop the check until Patches has removed its controllers.
+- Same gate for `POST /api/segments/{id}/rebuild` and `GET /api/plugins-installed` (`$mcpPatchesRoutes`, checks Patches' `SegmentRebuildApiController`). With Patches on, its copy answers; the MCP controllers stay unrouted.

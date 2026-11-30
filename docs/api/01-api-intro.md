@@ -24,7 +24,7 @@ As rotas `/api/access/*` **não são do Mautic nativo**. O plugin Mautic MCP as 
 - Quem chama não pode se apagar, se desativar nem tirar o próprio papel de administrador, e nenhuma ação pode deixar a instância sem administrador ativo: a resposta traz `blockedBy` e nada é salvo.
 
 :::aviso
-Enquanto o plugin Patches ainda tiver cópia destas rotas, o plugin MCP não as registra (mesmos caminhos, mesmo comportamento).
+Enquanto o plugin Patches ainda tiver cópia destas rotas e das rotas `POST /api/segments/{id}/rebuild` e `GET /api/plugins-installed`, o plugin MCP não as registra (mesmos caminhos, mesmo comportamento).
 :::
 
 :::meta

@@ -3,6 +3,7 @@
 Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD" e uma linha "- " por mudança (a tela do plugin lê este arquivo).
 
 ## 2026-11-30
+- Novas rotas da API: POST /api/segments/{id}/rebuild (recalcula um segmento agora) e GET /api/plugins-installed (lista os plugins e a versão do Mautic), vindas do plugin Patches; só ficam ativas quando o Patches não as tem mais
 <!-- v0.14.2 -->
 <!-- v0.14.3 -->
 <!-- v0.14.4 -->
