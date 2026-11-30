@@ -115,3 +115,8 @@ footer { margin:40px; color:var(--muted); font-size:13px; border-top:1px solid v
   .t2 { fill:#1f2328; font:600 17px "Segoe UI", Arial, sans-serif; }
   .s2 { fill:#59636e; font:15px "Segoe UI", Arial, sans-serif; }
   .ln2 { stroke:#1f6feb; stroke-width:2.5; fill:none; }
+
+/* changelog (espelha a aba Changelog do modal do plugin) */
+.changelog { padding-top:10px; }
+.changelog__day { margin-bottom:14px; }
+.changelog__day ul { margin:4px 0 0; padding-left:22px; }

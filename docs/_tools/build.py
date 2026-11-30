@@ -160,6 +160,21 @@ def blocks(body, params):
     return '\n'.join(left), panels, heads
 
 
+def changelog(path):
+    """Mesmas regras de Service/Changelog.php: '## AAAA-MM-DD' abre o dia, outro '##' fecha, '- ' é item."""
+    days, is_open = [], False
+    for line in path.read_text(encoding='utf8').splitlines():
+        m = re.match(r'##\s+(\d{4}-\d{2}-\d{2})\s*$', line)
+        if m:
+            days.append((m.group(1), []))
+            is_open = True
+        elif re.match(r'##(?!#)', line):
+            is_open = False
+        elif is_open and (m := re.match(r'-\s+(.+?)\s*$', line)):
+            days[-1][1].append(m.group(1))
+    return days
+
+
 def main():
     site = front('---\n' + (ROOT / 'site.txt').read_text(encoding='utf8') + '\n---\n')[0]
     files = sorted(ROOT.glob('[0-9]*.md')) + sorted((ROOT / 'api').glob('*.md'))
@@ -199,6 +214,13 @@ def main():
         right = '<div class="codecol"><div class="sticky">\n%s\n  </div></div>' % '\n'.join(panels) if panels else '<div></div>'
         main_html.append('<section class="endpoint%s" id="%s">\n  <div>\n    <h2>%s</h2>\n%s\n  </div>\n  %s\n</section>\n' % (
             ' ' + meta['extra'] if 'extra' in meta else '', meta['id'], inline(meta['titulo']), left, right))
+    days = changelog(Path(__file__).resolve().parents[2] / 'CHANGELOG.md')
+    if days:
+        side.append('<div class="group">Changelog</div>')
+        side.append('<a href="#changelog">Changelog</a>')
+        main_html.append('<div class="prose changelog" id="changelog">\n<h2>Changelog</h2>\n%s\n</div>\n' % '\n'.join(
+            '<div class="changelog__day"><strong>%s</strong><ul>%s</ul></div>' % (
+                d, ''.join('<li>%s</li>' % inline(i) for i in items)) for d, items in days))
     page = '''<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
