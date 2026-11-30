@@ -7,6 +7,7 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 <!-- v0.18.0 -->
 <!-- v0.19.0 -->
 <!-- v0.20.0 -->
+<!-- v0.21.0 -->
 - Novas ferramentas MCP de configurações, só leitura e só para administrador: settings_contact_columns_get (colunas da tela de contatos), settings_prefixes_get (prefixos de campanhas e segmentos) e settings_export (JSON portátil para copiar as configurações a outra instância). Rotas novas: GET /api/settings/contact-columns, /api/settings/prefixes e /api/settings/export
 - As ferramentas MCP agora cumprem o modo estrito do OpenAI no n8n (corrige o erro "required must include declared property" em access_diff e outras): todo campo aparece como obrigatório, o opcional aceita null, e objetos livres (como as permissões de um perfil) passam a ser uma string com JSON
 - As ferramentas MCP agora publicam esquemas de entrada aceitos pelo OpenAI no n8n (corrige o erro "schema must specify a type" em access_diff e outras ferramentas de acesso)
