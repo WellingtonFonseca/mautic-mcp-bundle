@@ -103,6 +103,9 @@ class SettingsWriter
                 $parameters[$key] = is_array($change['after'])
                     ? array_map(static fn (string $line): string => str_replace('%', '%%', $line), $change['after'])
                     : (is_string($change['after']) ? str_replace('%', '%%', $change['after']) : $change['after']);
+                if ('' === $parameters[$key]) {
+                    $parameters[$key] = $this->emptyString();
+                }
             }
             $this->configurator->mergeParameters($parameters);
             $this->configurator->write();
@@ -115,6 +118,20 @@ class SettingsWriter
         }
 
         return array_keys($changes);
+    }
+
+    /**
+     * Configurator::render() drops values === '' from local.php, so an applied empty text would fall back to the default on the next read.
+     * An object is not === '' and, with no type branch matching in render(), is printed as its string: this one prints a literal ''.
+     */
+    private function emptyString(): \Stringable
+    {
+        return new class() implements \Stringable {
+            public function __toString(): string
+            {
+                return "''";
+            }
+        };
     }
 
     /**
