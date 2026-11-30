@@ -53,6 +53,14 @@ class ToolSchemaStrictTest extends TestCase
         ];
     }
 
+    /** @return array<string, mixed> the export as an OpenAI client sends it: permissions is a JSON-encoded object string */
+    private function wire(array $def): array
+    {
+        $def['permissions'] = json_encode($def['permissions']);
+
+        return $def;
+    }
+
     /**
      * Minimal JSON-schema subset check (type, enum, properties, additionalProperties, items).
      *
@@ -99,7 +107,7 @@ class ToolSchemaStrictTest extends TestCase
     public function testExportedDefinitionWithFormatPassesInputSchema(\Closure $make, string $field): void
     {
         $schema = $this->schemaOf($make);
-        $item = $this->exported();
+        $item = $this->wire($this->exported());
         $args = 'definitions' === $field ? [$field => [$item]] : [$field => $item];
 
         $this->assertSame([], $this->violations($args, $schema), 'format must be accepted');
@@ -111,9 +119,11 @@ class ToolSchemaStrictTest extends TestCase
         $schema = $this->schemaOf($make);
         $wrap = fn (array $d) => 'definitions' === $field ? [$field => [$d]] : [$field => $d];
 
-        $this->assertNotSame([], $this->violations($wrap(['format' => 'other.v9'] + $this->exported()), $schema));
-        $this->assertNotSame([], $this->violations($wrap($this->exported() + ['bogus' => 1]), $schema));
-        $this->assertNotSame([], $this->violations($wrap(['permissions' => ['contact:contacts' => 'viewown']] + $this->exported()), $schema));
+        $wire = $this->wire($this->exported());
+        $this->assertNotSame([], $this->violations($wrap(['format' => 'other.v9'] + $wire), $schema));
+        $this->assertNotSame([], $this->violations($wrap($wire + ['bogus' => 1]), $schema));
+        // permissions must be the JSON string; a raw object is rejected by the strict schema
+        $this->assertNotSame([], $this->violations($wrap(['permissions' => ['contact:contacts' => ['viewown']]] + $wire), $schema));
     }
 
     #[DataProvider('roleTools')]
@@ -136,15 +146,64 @@ class ToolSchemaStrictTest extends TestCase
 
         $this->assertSame([], $this->untyped($n, 'root'));
         $this->assertSame('string', $n['properties']['a']['items']['type']);
-        $this->assertSame('string', $n['properties']['c']['type']);
-        $this->assertInstanceOf(\stdClass::class, $n['properties']['b']['properties']);
+        $this->assertEqualsCanonicalizing(['string', 'null'], (array) $n['properties']['c']['type']);
+        // free-form object below the root becomes a JSON-string node
+        $this->assertEqualsCanonicalizing(['string', 'null'], (array) $n['properties']['b']['type']);
+        $this->assertArrayNotHasKey('properties', $n['properties']['b']);
+    }
+
+    public function testRoleToolPermissionsIsNullableJsonString(): void
+    {
+        $schema = $this->schemaOf(static::roleTools()['access_role_apply_definition'][0]);
+        $perm = $schema['properties']['definition']['properties']['permissions'];
+
+        $this->assertEqualsCanonicalizing(['string', 'null'], (array) $perm['type']);
+        $this->assertArrayNotHasKey('properties', $perm);
+    }
+
+    public function testEveryObjectNodeRequiresAllDeclaredProperties(): void
+    {
+        foreach (static::roleTools() as $name => [$make]) {
+            $this->assertSame([], $this->requiredGaps($this->schemaOf($make), $name), $name);
+        }
+    }
+
+    /** @return string[] */
+    private function requiredGaps(mixed $node, string $path): array
+    {
+        if (!is_array($node)) {
+            return [];
+        }
+        $out = [];
+        if (is_array($node['properties'] ?? null)) {
+            foreach (array_keys($node['properties']) as $k) {
+                if (!in_array($k, $node['required'] ?? [], true)) {
+                    $out[] = "$path: required misses $k";
+                }
+                $out = array_merge($out, $this->requiredGaps($node['properties'][$k], "$path.$k"));
+            }
+        }
+        if (isset($node['items'])) {
+            $out = array_merge($out, $this->requiredGaps($node['items'], "$path.items"));
+        }
+
+        return $out;
     }
 
     public function testNormalizerKeepsExplicitStrictObjects(): void
     {
         $in = ['type' => 'object', 'properties' => ['x' => ['type' => 'string']], 'additionalProperties' => false];
 
-        $this->assertSame($in, SchemaNormalizer::normalize($in));
+        $n = SchemaNormalizer::normalize($in);
+
+        $this->assertSame(['x'], $n['required']);
+        $this->assertFalse($n['additionalProperties']);
+        $this->assertEqualsCanonicalizing(['string', 'null'], (array) $n['properties']['x']['type']);
+
+        $opt = SchemaNormalizer::normalize(['type' => 'object', 'properties' => ['x' => ['type' => 'string'], 'y' => ['type' => 'integer']], 'required' => ['x']]);
+        $this->assertSame(['x', 'y'], $opt['required']);
+        $this->assertSame('string', $opt['properties']['x']['type']);
+        $this->assertEqualsCanonicalizing(['integer', 'null'], $opt['properties']['y']['type']);
     }
 
     /** @return string[] nodes lacking a type, additionalProperties lacking a type, arrays lacking items */
