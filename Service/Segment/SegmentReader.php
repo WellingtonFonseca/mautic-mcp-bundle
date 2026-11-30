@@ -102,7 +102,7 @@ class SegmentReader
         if ($from > $to) {
             throw new SegmentQueryException('"dateFrom" must not be after "dateTo".', Response::HTTP_BAD_REQUEST);
         }
-        if ($from->diff($to)->days > self::MAX_DAYS) {
+        if ($from->diff($to)->days >= self::MAX_DAYS) {
             throw new SegmentQueryException('The period is at most '.self::MAX_DAYS.' days.', Response::HTTP_BAD_REQUEST);
         }
 
@@ -129,7 +129,7 @@ class SegmentReader
     }
 
     /**
-     * Where the segment is used. Campaign and e-mail names are returned only to users who may view campaigns / e-mails (ids otherwise).
+     * Where the segment is used. Campaigns, e-mails and dependent segments are listed only if the user may view them (viewown: own records, plus global segments); canDelete still counts all dependent segments.
      *
      * @return array<string, mixed>
      */
@@ -137,11 +137,17 @@ class SegmentReader
     {
         $segment = $this->segment($id, $this->scope('lead:lists', 'segments'));
 
-        $campaigns = $this->named(Campaign::class, array_map('intval', $this->campaignModel->getCampaignIdsWithDependenciesOnSegment($id)), 'campaign:campaigns');
-        $emails    = $this->named(Email::class, array_map('intval', $this->emailModel->getEmailsIdsWithDependenciesOnSegment($id)), 'email:emails');
-        $segments  = [];
+        $campaigns  = $this->visible(Campaign::class, array_map('intval', $this->campaignModel->getCampaignIdsWithDependenciesOnSegment($id)), 'campaign:campaigns');
+        $emails     = $this->visible(Email::class, array_map('intval', $this->emailModel->getEmailsIdsWithDependenciesOnSegment($id)), 'email:emails');
+        $segOwner   = $this->scope('lead:lists', 'segments');
+        $segments   = [];
+        $dependents = 0;
         foreach ($this->listModel->getSegmentsWithDependenciesOnSegment($id, null) as $dependent) {
-            if ($dependent instanceof LeadList) {
+            if (!$dependent instanceof LeadList) {
+                continue;
+            }
+            ++$dependents;
+            if (null === $segOwner || $dependent->getIsGlobal() || (int) $dependent->getCreatedBy() === $segOwner) {
                 $segments[] = ['id' => (int) $dependent->getId(), 'name' => (string) $dependent->getName()];
             }
         }
@@ -153,7 +159,7 @@ class SegmentReader
             'segments'  => $segments,
             'emails'    => $emails,
             // Mautic's own rule: a segment other segments filter on cannot be deleted.
-            'canDelete' => [] === $segments,
+            'canDelete' => 0 === $dependents,
         ];
     }
 
@@ -185,7 +191,7 @@ class SegmentReader
             default   => $qb->andWhere('il.manually_removed = 0'),
         };
         if (null !== $contactOwner) {
-            $qb->andWhere('c.owner_id = :owner')->setParameter('owner', $contactOwner);
+            $qb->andWhere('COALESCE(c.owner_id, c.created_by) = :owner')->setParameter('owner', $contactOwner);
         }
 
         $total = (int) (clone $qb)->select('COUNT(c.id)')->executeQuery()->fetchOne();
@@ -206,7 +212,7 @@ class SegmentReader
     {
         $owner   = $this->scope('lead:leads', 'contacts');
         $contact = $this->leadModel->getEntity($contactId);
-        if (!$contact instanceof Lead || (null !== $owner && (int) $contact->getOwner()?->getId() !== $owner)) {
+        if (!$contact instanceof Lead || (null !== $owner && (int) ($contact->getOwner()?->getId() ?? $contact->getCreatedBy()) !== $owner)) {
             throw new SegmentQueryException("Contact {$contactId} was not found.", Response::HTTP_NOT_FOUND);
         }
 
@@ -255,25 +261,32 @@ class SegmentReader
     }
 
     /**
+     * Records of $class the user may view: none without view permission, only own (createdBy) with viewown.
+     *
      * @param class-string $class
      * @param int[]        $ids
      *
      * @return array<int, array<string, mixed>>
      */
-    private function named(string $class, array $ids, string $area): array
+    private function visible(string $class, array $ids, string $area): array
     {
         if ([] === $ids) {
             return [];
         }
-        if (!$this->security->isGranted($area.':viewown') && !$this->security->isGranted($area.':viewother')) {
-            return array_map(static fn (int $id): array => ['id' => $id], $ids);
+        $all = $this->security->isGranted($area.':viewother');
+        if (!$all && !$this->security->isGranted($area.':viewown')) {
+            return [];
         }
-        $names = [];
+        $userId = (int) $this->userHelper->getUser()?->getId();
+        $out    = [];
         foreach ($this->em->getRepository($class)->findBy(['id' => $ids]) as $entity) {
-            $names[(int) $entity->getId()] = (string) $entity->getName();
+            if ($all || (int) $entity->getCreatedBy() === $userId) {
+                $out[] = ['id' => (int) $entity->getId(), 'name' => (string) $entity->getName()];
+            }
         }
+        usort($out, static fn (array $a, array $b): int => $a['id'] <=> $b['id']);
 
-        return array_map(static fn (int $id): array => ['id' => $id, 'name' => $names[$id] ?? null], $ids);
+        return $out;
     }
 
     /**
@@ -334,7 +347,9 @@ class SegmentReader
             return null;
         }
         $date = is_string($args[$key]) ? \DateTime::createFromFormat('!Y-m-d', $args[$key], new \DateTimeZone('UTC')) : false;
-        if (false === $date) {
+        // createFromFormat rolls 2025-02-31 over to 2025-03-03; getLastErrors() reports that as a warning.
+        $errors = \DateTime::getLastErrors();
+        if (false === $date || (false !== $errors && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))) {
             throw new SegmentQueryException("\"{$key}\" must be a date as YYYY-MM-DD.", Response::HTTP_BAD_REQUEST);
         }
 

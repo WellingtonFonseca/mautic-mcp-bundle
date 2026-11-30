@@ -13,7 +13,7 @@ class SegmentUsageTool extends AbstractSegmentTool
 
     public function description(): string
     {
-        return 'Where a segment is used: campaigns that use it as a source, other segments that filter on it, e-mails sent to it, and canDelete (false when another segment filters on it, the Mautic rule). Campaign and e-mail names are included only if you may view campaigns / e-mails, ids otherwise. Read-only: changes nothing (it does not delete anything). Needs lead:lists:viewown or viewother. Same data as GET /api/segments/{id}/usage.';
+        return 'Where a segment is used: campaigns that use it as a source, other segments that filter on it, e-mails sent to it, and canDelete (false when another segment filters on it, the Mautic rule). Campaigns, e-mails and dependent segments are listed only if you may view them (campaign:campaigns / email:emails view permission; with viewown only your own, segments: your own plus global); canDelete still reflects all dependent segments. Read-only: changes nothing (it does not delete anything). Needs lead:lists:viewown or viewother. Same data as GET /api/segments/{id}/usage.';
     }
 
     public function inputSchema(): array
