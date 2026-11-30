@@ -82,6 +82,7 @@ abstract class AbstractAccessWriteTool extends AbstractAccessTool
             'type'                 => 'object',
             'description'          => $description,
             'properties'           => [
+                'format'      => ['type' => 'string', 'enum' => [AccessRoleDefinition::FORMAT]],
                 'name'        => ['type' => 'string'],
                 'description' => ['type' => 'string'],
                 'isAdmin'     => ['type' => 'boolean'],
