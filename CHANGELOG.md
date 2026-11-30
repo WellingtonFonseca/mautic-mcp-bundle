@@ -2,6 +2,9 @@
 
 Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD" e uma linha "- " por mudança (a tela do plugin lê este arquivo).
 
+## 2026-11-30
+- Nova seção na documentação da API: as 9 rotas REST /api/access (permissões, papéis e usuários: ler definições, aplicar, apagar, ativar ou desativar e enviar troca de senha), com parâmetros e exemplos de resposta
+
 ## 2026-11-29
 <!-- v0.7.0 -->
 <!-- v0.8.0 -->
