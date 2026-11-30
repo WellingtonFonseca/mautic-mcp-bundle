@@ -8,6 +8,7 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 <!-- v0.14.4 -->
 <!-- v0.14.5 -->
 <!-- v0.15.0 -->
+<!-- v0.16.0 -->
 - Novas ferramentas MCP de consulta de campanhas (somente leitura): campaigns_list, campaign_get, campaign_stats, campaign_contacts, contact_campaigns e contact_campaign_events
 - Novos atalhos MCP: campaign_health (como a campanha está rodando e quais eventos pedem atenção) e contact_journey (segmentos, campanhas e últimos eventos de um contato)
 - Nova rota REST de campanhas: GET /api/campaigns/{id}/stats
