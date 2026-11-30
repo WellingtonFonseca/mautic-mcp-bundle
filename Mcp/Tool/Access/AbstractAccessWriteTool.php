@@ -88,7 +88,7 @@ abstract class AbstractAccessWriteTool extends AbstractAccessTool
                 'isAdmin'     => ['type' => 'boolean'],
                 'permissions' => [
                     'type'                 => 'object',
-                    'description'          => 'bundle:level => list of permission names.',
+                    'description'          => 'JSON-encoded object string: keys are bundle:level, values are lists of permission names, e.g. {"user:users":["view","edit"]}.',
                     'additionalProperties' => ['type' => 'array', 'items' => ['type' => 'string']],
                 ],
             ],
