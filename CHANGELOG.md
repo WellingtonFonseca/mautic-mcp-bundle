@@ -7,6 +7,8 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 <!-- v0.14.3 -->
 <!-- v0.14.4 -->
 <!-- v0.14.5 -->
+- Novas ferramentas MCP de consulta de segmentos (somente leitura): segments_list, segment_get, segment_stats, segment_usage, segment_contacts e contact_segments
+- Novas rotas REST de segmentos: GET /api/segments/list/overview, /api/segments/{id}/stats, /api/segments/{id}/usage e /api/segments/{id}/contacts
 - Documentação: o exemplo "Buscar um contato" agora fica no grupo MCP, acima da API, e a nova seção Receitas traz exemplos prontos de uso
 - Nova seção na documentação da API: as 9 rotas REST /api/access (permissões, papéis e usuários: ler definições, aplicar, apagar, ativar ou desativar e enviar troca de senha), com parâmetros e exemplos de resposta
 

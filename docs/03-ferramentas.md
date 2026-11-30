@@ -21,6 +21,12 @@ grupo: Ferramentas
 | `access_permissions_catalog` | Catálogo das permissões aceitas em um papel. Exige `user:roles:view` | Não |
 | `access_role_get_definition` | Exporta um papel (`name`) como definição portátil. Exige `user:roles:view` | Não |
 | `access_roles_export` | Exporta todos os papéis em um JSON portátil. Exige `user:roles:view` | Não |
+| `segments_list` | Lista os segmentos (id, nome, alias, publicado, global, `filterCount`, `contactCount`), por nome. Filtros `search`, `publishedOnly`, `start`, `limit` (1 a 100, padrão 20). `contactCount` é a contagem em cache. Exige `lead:lists:viewown` ou `viewother` | Não |
+| `segment_get` | Mostra um segmento (`id`) com os filtros em forma compacta. Exige `lead:lists:viewown` ou `viewother` | Não |
+| `segment_stats` | Crescimento do segmento por dia: adicionados, removidos e total. `dateFrom` e `dateTo` (AAAA-MM-DD; padrão últimos 30 dias; no máximo 366 dias). Exige `lead:lists:viewown` ou `viewother` | Não |
+| `segment_usage` | Onde o segmento é usado: campanhas, outros segmentos e e-mails, e `canDelete` (falso se outro segmento filtra por ele). Não apaga nada. Só lista o que você pode ver | Não |
+| `segment_contacts` | Contatos do segmento: só id, e-mail e nome, com o total. `manual`: `any` (padrão), `added` ou `removed`; `start`, `limit`. Exige permissão de ver segmentos e contatos | Não |
+| `contact_segments` | Segmentos de um contato (id, nome, alias). Exige `lead:leads:viewown` ou `viewother` | Não |
 | `access_users_export` | Exporta os usuários (com o hash da senha, para o clone manter a senha). Só administrador | Não |
 | `access_diff` | Compara papéis (`definitions`, vindos de outra instância) com os desta, sem gravar. Só administrador | Não |
 | `access_role_apply_definition` | Deixa um papel igual à `definition` (`mode` replace ou merge; `strict`; `source` para o registro). Só administrador. Padrão `dryRun` true (só mostra); envie `dryRun` false para gravar | Sim |
