@@ -38,6 +38,11 @@ $mcpSegmentRoutes = (static function (): array {
     ];
 })();
 
+// The read-only campaign query route (see CampaignApiController); the other campaign queries use core's /api/campaigns routes.
+$mcpCampaignRoutes = [
+    'mautic_mcp_api_campaign_stats' => ['path' => '/campaigns/{id}/stats', 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\CampaignApiController::statsAction', 'method' => 'GET', 'requirements' => ['id' => '\\d+']],
+];
+
 return [
     'name'        => 'Mautic MCP',
     'description' => 'Prepares Mautic to receive AI agents through the MCP protocol, at /api/mcp, with OAuth2 login.',
@@ -50,7 +55,7 @@ return [
                 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\McpController::endpointAction',
                 'method'     => ['POST', 'GET', 'DELETE'],
             ],
-        ], $mcpAccessRoutes, $mcpSegmentRoutes),
+        ], $mcpAccessRoutes, $mcpSegmentRoutes, $mcpCampaignRoutes),
         'public' => [
             'mautic_mcp_oauth_protected_resource' => [
                 'path'       => '/.well-known/oauth-protected-resource',
