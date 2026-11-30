@@ -7,6 +7,7 @@ namespace MauticPlugin\MauticMcpBundle\Controller\Api;
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MauticMcpBundle\Exception\SettingsException;
 use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsReader;
+use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsReplicator;
 use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsWriter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -22,10 +23,12 @@ use Symfony\Component\HttpFoundation\Response;
  *   POST /api/settings/contact-columns   {columns[], strict=false, dryRun=true, source?}
  *   POST /api/settings/prefixes          {kind, prefixes[], mode=replace|merge, dryRun=true, source?}
  *   GET /api/settings/export?keys=contact_columns,prefixes   (keys or group names; none = the default bundle)
+ *   POST /api/settings/diff              {settings{export payload}, keys[]?, modes{key: replace|merge}?, strict=false}   read-only
+ *   POST /api/settings/apply             {settings, keys[]?, modes?, strict=false, dryRun=true, source?}   writes only with dryRun=false
  */
 class SettingsApiController extends AbstractController
 {
-    public function __construct(private SettingsReader $settings, private SettingsWriter $writer)
+    public function __construct(private SettingsReader $settings, private SettingsWriter $writer, private SettingsReplicator $replicator)
     {
     }
 
@@ -64,12 +67,39 @@ class SettingsApiController extends AbstractController
         return $this->guarded(fn (): array => $this->writer->setPrefixes($body['kind'], $body['prefixes'], (string) ($body['mode'] ?? 'replace'), $dryRun, (string) ($body['source'] ?? '')), 'change');
     }
 
+    public function diffAction(Request $request): JsonResponse
+    {
+        return $this->replicate($request, false);
+    }
+
+    public function applyAction(Request $request): JsonResponse
+    {
+        return $this->replicate($request, true);
+    }
+
     public function exportAction(Request $request): JsonResponse
     {
         $keys  = trim((string) $request->query->get('keys', ''));
         $names = '' === $keys ? null : array_values(array_filter(array_map('trim', explode(',', $keys)), static fn (string $k): bool => '' !== $k));
 
         return $this->guarded(fn (): array => $this->settings->export($names, $request->getSchemeAndHttpHost()));
+    }
+
+    private function replicate(Request $request, bool $write): JsonResponse
+    {
+        $body   = $this->body($request);
+        $keys   = $body['keys'] ?? null;
+        $modes  = $body['modes'] ?? [];
+        $strict = $body['strict'] ?? false;
+        $dryRun = $write ? ($body['dryRun'] ?? true) : true;
+        if (!is_array($body['settings'] ?? null) || (null !== $keys && !is_array($keys)) || !is_array($modes) || !is_bool($strict) || !is_bool($dryRun)) {
+            return $this->error('"settings" must be the export payload; keys a list of strings; modes an object {key: replace|merge}; strict and dryRun booleans.', Response::HTTP_BAD_REQUEST);
+        }
+
+        return $this->guarded(
+            fn (): array => $this->replicator->replicate($body['settings'], null === $keys ? null : array_values(array_map('strval', $keys)), $modes, $strict, $dryRun, (string) ($body['source'] ?? ''), $write),
+            $write ? 'change' : 'read'
+        );
     }
 
     /**

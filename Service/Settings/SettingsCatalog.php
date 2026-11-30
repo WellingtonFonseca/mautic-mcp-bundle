@@ -9,7 +9,7 @@ namespace MauticPlugin\MauticMcpBundle\Service\Settings;
  * (db_*, secret_key, mailer_dsn, site_url...) cannot leak. Each key is its own unit, so "copy the column order" and "copy the prefixes"
  * are separate asks; a group only names keys that are asked together (prefixes = campaign_prefixes + segment_prefixes).
  *
- * Entry: type, group, requires (class that must exist, or null), default, bundle (false = never in a default bundle, e.g. a sender that
+ * Entry: type, group, requires (class that must exist, or null), default, mode (how a replication applies it by default: replace|merge), bundle (false = never in a default bundle, e.g. a sender that
  * differs per instance), validate (static check of the shape: returns the first problem or null).
  */
 final class SettingsCatalog
@@ -27,20 +27,20 @@ final class SettingsCatalog
     ];
 
     /**
-     * @return array<string, array{type: string, group: string, requires: ?string, default: array<mixed>, bundle: bool}>
+     * @return array<string, array{type: string, group: string, requires: ?string, default: array<mixed>, bundle: bool, mode: string}>
      */
     private function entries(): array
     {
         return [
             self::CONTACT_COLUMNS => [
                 'type' => 'string_list', 'group' => 'contact_columns', 'requires' => null,
-                'default' => ['name', 'email', 'location', 'stage', 'points', 'last_active', 'id'], 'bundle' => true,
+                'default' => ['name', 'email', 'location', 'stage', 'points', 'last_active', 'id'], 'bundle' => true, 'mode' => 'replace',
             ],
             self::CAMPAIGN_PREFIXES => [
-                'type' => 'string_list', 'group' => 'prefixes', 'requires' => self::PATCHES_PREFIXES, 'default' => [], 'bundle' => true,
+                'type' => 'string_list', 'group' => 'prefixes', 'requires' => self::PATCHES_PREFIXES, 'default' => [], 'bundle' => true, 'mode' => 'replace',
             ],
             self::SEGMENT_PREFIXES => [
-                'type' => 'string_list', 'group' => 'prefixes', 'requires' => self::PATCHES_PREFIXES, 'default' => [], 'bundle' => true,
+                'type' => 'string_list', 'group' => 'prefixes', 'requires' => self::PATCHES_PREFIXES, 'default' => [], 'bundle' => true, 'mode' => 'replace',
             ],
         ];
     }
@@ -59,11 +59,17 @@ final class SettingsCatalog
     }
 
     /**
-     * @return array{type: string, group: string, requires: ?string, default: array<mixed>, bundle: bool}
+     * @return array{type: string, group: string, requires: ?string, default: array<mixed>, bundle: bool, mode: string}
      */
     public function definition(string $key): array
     {
         return $this->entries()[$key] ?? throw new \InvalidArgumentException('Setting "'.$key.'" is not in the allowlist.');
+    }
+
+    /** How a replication applies this key when the caller names no mode. */
+    public function defaultMode(string $key): string
+    {
+        return $this->definition($key)['mode'];
     }
 
     /** Whether the bundle this key needs is installed on this instance. */

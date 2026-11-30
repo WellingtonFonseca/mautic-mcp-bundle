@@ -69,6 +69,8 @@ $mcpSettingsRoutes = (static function (): array {
         'mautic_mcp_api_settings_contact_columns_set' => ['path' => '/settings/contact-columns', 'controller' => $c.'setContactColumnsAction', 'method' => 'POST'],
         'mautic_mcp_api_settings_prefixes_set'        => ['path' => '/settings/prefixes', 'controller' => $c.'setPrefixesAction', 'method' => 'POST'],
         'mautic_mcp_api_settings_export'          => ['path' => '/settings/export', 'controller' => $c.'exportAction', 'method' => 'GET'],
+        'mautic_mcp_api_settings_diff'            => ['path' => '/settings/diff', 'controller' => $c.'diffAction', 'method' => 'POST'],
+        'mautic_mcp_api_settings_apply'           => ['path' => '/settings/apply', 'controller' => $c.'applyAction', 'method' => 'POST'],
     ];
 })();
 

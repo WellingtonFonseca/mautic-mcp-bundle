@@ -36,8 +36,92 @@ class SettingsWriter
      */
     public function setContactColumns(array $columns, bool $strict, bool $dryRun, string $source): array
     {
-        $key = SettingsCatalog::CONTACT_COLUMNS;
         $this->assertWritable();
+        $plan = $this->planColumns($columns, $strict);
+
+        return $this->commit(SettingsCatalog::CONTACT_COLUMNS, $plan['before'], $plan['after'], $plan['warnings'], $dryRun, $source);
+    }
+
+    /**
+     * @param array<mixed> $prefixes
+     *
+     * @return array<string, mixed>
+     *
+     * @throws SettingsException bad kind/mode/value, Patches plugin missing, file not writable or write failed
+     */
+    public function setPrefixes(string $kind, array $prefixes, string $mode, bool $dryRun, string $source): array
+    {
+        $key = ['campaign' => SettingsCatalog::CAMPAIGN_PREFIXES, 'segment' => SettingsCatalog::SEGMENT_PREFIXES][$kind] ?? null;
+        if (null === $key) {
+            throw new SettingsException('kind must be campaign or segment.', Response::HTTP_BAD_REQUEST);
+        }
+        $this->assertWritable();
+        $plan = $this->planPrefixes($key, $prefixes, $mode);
+
+        return $this->commit($key, $plan['before'], $plan['after'], $plan['warnings'], $dryRun, $source);
+    }
+
+    /**
+     * What writing $value to $key would do, without saving or touching the file (used by the replication diff). Same checks as the set calls.
+     *
+     * @param array<mixed> $value
+     *
+     * @return array{before: string[], after: string[], warnings: string[]}
+     *
+     * @throws SettingsException bad value or mode, strict with unknown aliases, plugin missing
+     */
+    public function plan(string $key, array $value, string $mode, bool $strict): array
+    {
+        return SettingsCatalog::CONTACT_COLUMNS === $key ? $this->planColumns($value, $strict, $mode) : $this->planPrefixes($key, $value, $mode);
+    }
+
+    /**
+     * Saves several planned keys with ONE write of the config file and ONE config cache refresh, then one audit entry per changed key.
+     * Keys whose value does not change are not written.
+     *
+     * @param array<string, array{before: string[], after: string[]}> $changes
+     *
+     * @return string[] the keys that were written
+     *
+     * @throws SettingsException file not writable or write failed
+     */
+    public function saveAll(array $changes, string $source): array
+    {
+        $this->assertWritable();
+        $changes = array_filter($changes, static fn (array $c): bool => $c['before'] !== $c['after']);
+        if ([] === $changes) {
+            return [];
+        }
+        try {
+            $parameters = [];
+            foreach ($changes as $key => $change) {
+                // local.php is a container parameter file: a literal "%" must be written as "%%" (the Config form does the same).
+                $parameters[$key] = array_map(static fn (string $line): string => str_replace('%', '%%', $line), $change['after']);
+            }
+            $this->configurator->mergeParameters($parameters);
+            $this->configurator->write();
+        } catch (\RuntimeException $e) {
+            throw new SettingsException('Could not write the config file: '.$e->getMessage(), Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+        $this->cacheHelper->refreshConfig();
+        foreach ($changes as $key => $change) {
+            $this->audit($key, $this->diff($change['before'], $change['after']), $source);
+        }
+
+        return array_keys($changes);
+    }
+
+    /**
+     * @param array<mixed> $columns
+     *
+     * @return array{before: string[], after: string[], warnings: string[]}
+     */
+    private function planColumns(array $columns, bool $strict, string $mode = 'replace'): array
+    {
+        $key = SettingsCatalog::CONTACT_COLUMNS;
+        if ('replace' !== $mode) {
+            throw new SettingsException('contact_columns only supports mode replace.', Response::HTTP_BAD_REQUEST);
+        }
         if (null !== $problem = $this->catalog->writeProblem($key, $columns)) {
             throw new SettingsException($problem, Response::HTTP_UNPROCESSABLE_ENTITY);
         }
@@ -60,26 +144,20 @@ class SettingsWriter
             throw new SettingsException('None of the columns is a contact field here: nothing saved.', Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        return $this->commit($key, $this->reader->value($key), $after, $warnings, $dryRun, $source);
+        return ['before' => $this->reader->value($key), 'after' => $after, 'warnings' => $warnings];
     }
 
     /**
      * @param array<mixed> $prefixes
      *
-     * @return array<string, mixed>
-     *
-     * @throws SettingsException bad kind/mode/value, Patches plugin missing, file not writable or write failed
+     * @return array{before: string[], after: string[], warnings: string[]}
      */
-    public function setPrefixes(string $kind, array $prefixes, string $mode, bool $dryRun, string $source): array
+    private function planPrefixes(string $key, array $prefixes, string $mode): array
     {
-        $key = ['campaign' => SettingsCatalog::CAMPAIGN_PREFIXES, 'segment' => SettingsCatalog::SEGMENT_PREFIXES][$kind] ?? null;
-        if (null === $key) {
-            throw new SettingsException('kind must be campaign or segment.', Response::HTTP_BAD_REQUEST);
-        }
         if (!in_array($mode, ['replace', 'merge'], true)) {
             throw new SettingsException('mode must be replace or merge.', Response::HTTP_BAD_REQUEST);
         }
-        $this->assertWritable();
+        $kind   = SettingsCatalog::CAMPAIGN_PREFIXES === $key ? 'campaign' : 'segment';
         $before = $this->reader->value($key);
         if (null !== $problem = $this->catalog->writeProblem($key, $prefixes)) {
             throw new SettingsException($problem, Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -95,10 +173,13 @@ class SettingsWriter
             }
         }
 
-        return $this->commit($key, $before, $after, $warnings, $dryRun, $source);
+        return ['before' => $before, 'after' => $after, 'warnings' => $warnings];
     }
 
-    private function assertWritable(): void
+    /**
+     * @throws SettingsException the config file is not writable
+     */
+    public function assertWritable(): void
     {
         if (!$this->configurator->isFileWritable()) {
             throw new SettingsException('The Mautic config file (app/config/local.php) is not writable: nothing can be saved.', Response::HTTP_SERVICE_UNAVAILABLE);
@@ -115,26 +196,7 @@ class SettingsWriter
     private function commit(string $key, array $before, array $after, array $warnings, bool $dryRun, string $source): array
     {
         $diff  = $this->diff($before, $after);
-        $saved = false;
-        if (!$dryRun && $before !== $after) {
-            try {
-                // local.php is a container parameter file: a literal "%" must be written as "%%" (the Config form does the same).
-                $this->configurator->mergeParameters([$key => array_map(static fn (string $line): string => str_replace('%', '%%', $line), $after)]);
-                $this->configurator->write();
-            } catch (\RuntimeException $e) {
-                throw new SettingsException('Could not write the config file: '.$e->getMessage(), Response::HTTP_INTERNAL_SERVER_ERROR);
-            }
-            $this->cacheHelper->refreshConfig();
-            $this->auditLog->writeToLog([
-                'bundle'    => 'config',
-                'object'    => 'settings',
-                'objectId'  => 0,
-                'action'    => 'update',
-                'details'   => ['key' => $key, 'source' => $source, 'added' => count($diff['added']), 'removed' => count($diff['removed']), 'moved' => count($diff['moved'])],
-                'ipAddress' => '',
-            ]);
-            $saved = true;
-        }
+        $saved = [] !== (!$dryRun ? $this->saveAll([$key => ['before' => $before, 'after' => $after]], $source) : []);
 
         return ['key' => $key, 'dryRun' => $dryRun, 'saved' => $saved, 'changed' => $before !== $after, 'before' => $before, 'after' => $after, 'diff' => $diff, 'warnings' => $warnings];
     }
@@ -145,7 +207,7 @@ class SettingsWriter
      *
      * @return array{added: string[], removed: string[], moved: array<int, array{value: string, from: int, to: int}>}
      */
-    private function diff(array $before, array $after): array
+    public function diff(array $before, array $after): array
     {
         $moved = [];
         foreach ($after as $to => $value) {
@@ -156,5 +218,20 @@ class SettingsWriter
         }
 
         return ['added' => array_values(array_diff($after, $before)), 'removed' => array_values(array_diff($before, $after)), 'moved' => $moved];
+    }
+
+    /**
+     * @param array{added: string[], removed: string[], moved: array<int, mixed>} $diff
+     */
+    private function audit(string $key, array $diff, string $source): void
+    {
+        $this->auditLog->writeToLog([
+            'bundle'    => 'config',
+            'object'    => 'settings',
+            'objectId'  => 0,
+            'action'    => 'update',
+            'details'   => ['key' => $key, 'source' => $source, 'added' => count($diff['added']), 'removed' => count($diff['removed']), 'moved' => count($diff['moved'])],
+            'ipAddress' => '',
+        ]);
     }
 }
