@@ -24,6 +24,20 @@ $mcpAccessRoutes = class_exists('MauticPlugin\\MauticPatchesBundle\\Controller\\
     ];
 })();
 
+// The read-only segment query routes (see SegmentApiController). "overview" lives under /segments/list/ because core's GET /api/segments/{id}
+// has no requirement on {id} and would take /segments/overview as an id.
+$mcpSegmentRoutes = (static function (): array {
+    $seg = 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\SegmentApiController::';
+    $id  = ['id' => '\\d+'];
+
+    return [
+        'mautic_mcp_api_segments_overview' => ['path' => '/segments/list/overview', 'controller' => $seg.'overviewAction', 'method' => 'GET'],
+        'mautic_mcp_api_segment_stats'     => ['path' => '/segments/{id}/stats', 'controller' => $seg.'statsAction', 'method' => 'GET', 'requirements' => $id],
+        'mautic_mcp_api_segment_usage'     => ['path' => '/segments/{id}/usage', 'controller' => $seg.'usageAction', 'method' => 'GET', 'requirements' => $id],
+        'mautic_mcp_api_segment_contacts'  => ['path' => '/segments/{id}/contacts', 'controller' => $seg.'contactsAction', 'method' => 'GET', 'requirements' => $id],
+    ];
+})();
+
 return [
     'name'        => 'Mautic MCP',
     'description' => 'Prepares Mautic to receive AI agents through the MCP protocol, at /api/mcp, with OAuth2 login.',
@@ -36,7 +50,7 @@ return [
                 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\McpController::endpointAction',
                 'method'     => ['POST', 'GET', 'DELETE'],
             ],
-        ], $mcpAccessRoutes),
+        ], $mcpAccessRoutes, $mcpSegmentRoutes),
         'public' => [
             'mautic_mcp_oauth_protected_resource' => [
                 'path'       => '/.well-known/oauth-protected-resource',
