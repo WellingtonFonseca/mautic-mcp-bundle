@@ -30,6 +30,9 @@ grupo: Ferramentas
 | `campaigns_list` | Lista as campanhas (id, nome, publicada, categoria, datas e número de contatos atuais), por nome. Filtros `search`, `publishedOnly`, `start`, `limit` (1 a 100, padrão 20). Exige `campaign:campaigns:viewown` ou `viewother` | Não |
 | `campaign_get` | Mostra uma campanha (`id`): segmentos e formulários que a alimentam e os eventos em forma compacta. Exige `campaign:campaigns:viewown` ou `viewother` | Não |
 | `campaign_stats` | Como a campanha roda: contatos ativos e removidos e, por evento, disparados, caminho "não", falhas, agendados e atrasados. `dateFrom` e `dateTo` (AAAA-MM-DD; padrão últimos 30 dias; no máximo 366 dias) | Não |
+| `settings_contact_columns_get` | Colunas da lista de contatos, na ordem (`columns` com `alias`, `label`, `known`) e `available` com todos os aliases aceitos. Só leitura; só administrador | Não |
+| `settings_prefixes_get` | Prefixos registrados de campanhas e segmentos, com `usage` e `unregisteredInUse`. `kind`: `campaign` ou `segment` (padrão: ambos). Só leitura; só administrador; exige o plugin Patches | Não |
+| `settings_export` | Exporta configurações em JSON portátil para copiar a outra instância. `keys`: chaves ou grupos (`contact_columns`, `campaign_prefixes`, `segment_prefixes`, `prefixes`); sem `keys`, o pacote padrão. Só leitura; só administrador | Não |
 | `campaign_contacts` | Contatos atuais da campanha: só id, e-mail e nome, com o total. `start`, `limit`. Exige permissão de ver campanhas e de ver contatos | Não |
 | `contact_campaigns` | Campanhas em que um contato está ou esteve (id, nome, publicada, data, adicionado ou removido à mão). Exige `lead:leads:viewown` ou `viewother` | Não |
 | `contact_campaign_events` | Eventos de campanha de um contato, do mais novo ao mais antigo, com agendados. `campaignId` opcional; `start`, `limit`. Exige permissão de ver contatos e campanhas | Não |
