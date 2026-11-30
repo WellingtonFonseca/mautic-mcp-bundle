@@ -118,6 +118,12 @@ class JsonRpcServer
         }
 
         try {
+            $args = SchemaNormalizer::coerceArguments($tool->inputSchema(), $args);
+        } catch (\InvalidArgumentException $e) {
+            return $this->result($id, ['isError' => true, 'content' => [['type' => 'text', 'text' => $e->getMessage()]]]);
+        }
+
+        try {
             return $this->result($id, $tool->call($args));
         } catch (\Throwable) {
             return $this->result($id, ['isError' => true, 'content' => [['type' => 'text', 'text' => 'Internal error while running the tool.']]]);
