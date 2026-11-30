@@ -11,7 +11,21 @@ namespace MauticPlugin\MauticMcpBundle\Mcp;
  */
 final class SchemaNormalizer
 {
-    private const FREE_VALUE = ['type' => ['string', 'number', 'boolean']];
+    /**
+     * Free-form values (e.g. permissions bundle:level => names, role definitions) may be scalars,
+     * lists or objects; one typed level is declared, deeper nesting is described in the tool text.
+     */
+    private static function freeValue(): array
+    {
+        $scalar = ['type' => ['string', 'number', 'boolean']];
+
+        return [
+            'type'                 => ['string', 'number', 'boolean', 'array', 'object'],
+            'items'                => $scalar,
+            'properties'           => new \stdClass(),
+            'additionalProperties' => $scalar,
+        ];
+    }
 
     /**
      * @param array<string, mixed> $schema
@@ -36,7 +50,7 @@ final class SchemaNormalizer
             }
             $extra = $schema['additionalProperties'] ?? true;
             if (true === $extra || [] === $extra) {
-                $schema['additionalProperties'] = self::FREE_VALUE;
+                $schema['additionalProperties'] = self::freeValue();
             } elseif (is_array($extra)) {
                 $schema['additionalProperties'] = self::normalize($extra);
             }
