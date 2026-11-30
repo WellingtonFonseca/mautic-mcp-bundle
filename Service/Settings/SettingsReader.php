@@ -131,7 +131,7 @@ class SettingsReader
         return match ($def['type']) {
             'bool'  => filter_var($value, FILTER_VALIDATE_BOOLEAN),
             'int'   => (int) $value,
-            default => null === $value || '' === $value ? null : (string) $value,
+            default => null === $value || ('' === $value && 'mailer_reply_to_email' === $key) ? null : (string) $value,
         };
     }
 

@@ -189,7 +189,7 @@ final class SettingsCatalog
     }
 
     /**
-     * Shape check of a scalar setting: text (non-empty, at most 100 chars), email (valid; the reply-to may be null = none), locale
+     * Shape check of a scalar setting: text (at most 100 chars; '' allowed), email (valid; the reply-to may be null = none), locale
      * (xx or xx_XX known to ICU), timezone (a PHP timezone identifier), bool, int (0 or more).
      *
      * @param mixed $value
@@ -205,6 +205,9 @@ final class SettingsCatalog
                 return is_bool($value) ? null : $key.' must be true or false.';
             case 'int':
                 return is_int($value) && $value >= 0 ? null : $key.' must be an integer of 0 or more.';
+        }
+        if ('text' === $type && '' === $value) {
+            return null; // Mautic allows an empty text (e.g. no sender name); the reader exports it as ''
         }
         if (!is_string($value) || '' === trim($value)) {
             return $key.' must be a non-empty string.';
