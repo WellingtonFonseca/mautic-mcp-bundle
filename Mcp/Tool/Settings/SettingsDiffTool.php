@@ -21,7 +21,7 @@ class SettingsDiffTool extends AbstractSettingsTool
 
     public function description(): string
     {
-        return 'Compare an export payload (from settings_export on the reference instance) with the settings of THIS instance, key by key (POST /api/settings/diff). Read-only: changes nothing, same report as settings_apply with dryRun true. "keys" narrows the comparison to the settings or groups the user asked for (e.g. ["contact_columns"] or ["prefixes"]); omitted = every key in the payload. Per key: before, after (what an apply would save), changed, diff{added, removed, moved}, warnings (e.g. a column alias that is not a contact field here is skipped), error (key cannot be applied here, e.g. plugin missing). "modes" {key: replace|merge} overrides the default (replace). Admin only.';
+        return 'Compare an export payload (from settings_export on the reference instance) with the settings of THIS instance, key by key (POST /api/settings/diff). Read-only: changes nothing, same report as settings_apply with dryRun true. "keys" narrows the comparison to the settings or groups the user asked for (e.g. ["contact_columns"] or ["prefixes"]); omitted = every key in the payload; an empty list is rejected (400). Per key: before, after (what an apply would save), changed, diff{added, removed, moved}, warnings (e.g. a column alias that is not a contact field here is skipped), error (key cannot be applied here, e.g. plugin missing). "modes" {key: replace|merge} overrides the default (replace). Admin only.';
     }
 
     public function annotations(): array

@@ -87,7 +87,10 @@ class SettingsReplicator
      */
     private function keysToReplicate(array $settings, ?array $names, array &$skipped): array
     {
-        if (null === $names || [] === $names) {
+        if ([] === $names) {
+            throw new SettingsException('keys is empty; omit it to apply every key', Response::HTTP_BAD_REQUEST);
+        }
+        if (null === $names) {
             $keys = [];
             foreach (array_keys($settings) as $key) {
                 if ($this->catalog->has((string) $key)) {
