@@ -1,6 +1,6 @@
 <p align="center"><img src="Assets/img/mauticmcp.png" alt="Mautic MCP" height="160"></p>
 
-<h3 align="center">Mautic MCP • 0.14.2</h3>
+<h3 align="center">Mautic MCP • 0.14.3</h3>
 
 <p align="center"><a href="https://wellingtonfonseca.github.io/mautic-mcp-bundle/">Documentação online</a></p>
 
