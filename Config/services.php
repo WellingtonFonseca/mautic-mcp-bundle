@@ -10,6 +10,7 @@ use MauticPlugin\MauticMcpBundle\Mcp\Tool\ToolInterface;
 use MauticPlugin\MauticMcpBundle\Mcp\ToolRegistry;
 use MauticPlugin\MauticMcpBundle\Service\ClientRegistrar;
 use MauticPlugin\MauticMcpBundle\Service\Pkce;
+use MauticPlugin\MauticMcpBundle\Service\Segment\SegmentRebuildLauncher;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
@@ -33,6 +34,9 @@ return function (ContainerConfigurator $configurator): void {
 
     // Recipes that use the access, segment and campaign tools (Mcp/Recipes/*.md, read by MarkdownPrompt).
     array_map(static fn (string $mcpRecipe) => $services->set('mautic_mcp.recipe.'.$mcpRecipe, \MauticPlugin\MauticMcpBundle\Mcp\Prompt\MarkdownPrompt::class)->args([__DIR__.'/../Mcp/Recipes/'.$mcpRecipe.'.md'])->tag('mautic_mcp.prompt'), ['access-clone-roles', 'access-clone-users', 'access-audit-permissions', 'access-edit-role-safely', 'segments-audit', 'campaign-health']);
+
+    // A plain string argument cannot be autowired (the launcher runs mautic:segments:update in the background).
+    $services->set(SegmentRebuildLauncher::class)->args(['%kernel.project_dir%', null]);
 
     $services->set(Pkce::class)->arg('$cache', service('mautic.helper.cache_storage'));
     $services->set(ClientRegistrar::class)->arg('$cache', service('mautic.helper.cache_storage'));

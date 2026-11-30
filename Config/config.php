@@ -43,6 +43,22 @@ $mcpCampaignRoutes = [
     'mautic_mcp_api_campaign_stats' => ['path' => '/campaigns/{id}/stats', 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\CampaignApiController::statsAction', 'method' => 'GET', 'requirements' => ['id' => '\\d+']],
 ];
 
+// The /api/segments/{id}/rebuild and /api/plugins-installed routes. Until the Patches plugin drops its copy (same paths, same JSON), they are
+// not registered here, so the two bundles never register one path twice; once Patches no longer has the controllers, these take over.
+$mcpPatchesRoutes = class_exists('MauticPlugin\\MauticPatchesBundle\\Controller\\Api\\SegmentRebuildApiController') ? [] : [
+    'mautic_mcp_api_segment_rebuild' => [
+        'path'         => '/segments/{id}/rebuild',
+        'controller'   => 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\SegmentRebuildApiController::rebuildAction',
+        'method'       => 'POST',
+        'requirements' => ['id' => '\\d+'],
+    ],
+    'mautic_mcp_api_plugins_installed' => [
+        'path'       => '/plugins-installed',
+        'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\PluginsInstalledApiController::listAction',
+        'method'     => 'GET',
+    ],
+];
+
 return [
     'name'        => 'Mautic MCP',
     'description' => 'Prepares Mautic to receive AI agents through the MCP protocol, at /api/mcp, with OAuth2 login.',
@@ -55,7 +71,7 @@ return [
                 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\McpController::endpointAction',
                 'method'     => ['POST', 'GET', 'DELETE'],
             ],
-        ], $mcpAccessRoutes, $mcpSegmentRoutes, $mcpCampaignRoutes),
+        ], $mcpAccessRoutes, $mcpSegmentRoutes, $mcpCampaignRoutes, $mcpPatchesRoutes),
         'public' => [
             'mautic_mcp_oauth_protected_resource' => [
                 'path'       => '/.well-known/oauth-protected-resource',
