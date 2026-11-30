@@ -4,6 +4,7 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 
 ## 2026-11-30
 <!-- v0.14.2 -->
+<!-- v0.14.3 -->
 - Documentação: o exemplo "Buscar um contato" agora fica no grupo MCP, acima da API, e a nova seção Receitas traz exemplos prontos de uso
 - Nova seção na documentação da API: as 9 rotas REST /api/access (permissões, papéis e usuários: ler definições, aplicar, apagar, ativar ou desativar e enviar troca de senha), com parâmetros e exemplos de resposta
 
