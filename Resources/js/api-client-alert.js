@@ -31,14 +31,14 @@
         var mode = $form.find('#client_api_mode').val();
         if (mode && 'oauth2' !== mode) { return false; }
 
-        // own component with the design of core's info alert (EventListener/ApiClientFormAlertSubscriber.php draws it): icon and title on top, the message lines stacked below the title
-        var $body = $('<div class="mcp-notice__body"></div>')
-            .append($('<div class="mcp-notice__title"></div>').text(options.title))
+        // own component (EventListener/ApiClientFormAlertSubscriber.php draws it): icon | title | message side by side, the message lines stacked
+        var $message = $('<div class="mcp-notice__message"></div>')
             .append(line($, options.tokenLabel, options.tokenUrl, options))
             .append(line($, options.mcpLabel, options.mcpUrl, options))
             .append($('<div class="mcp-notice__line"></div>').text(options.grantType));
         var $alert = $('<div class="mcp-notice ' + ALERT_CLASS + '" role="note"></div>')
-            .append($body);
+            .append($('<div class="mcp-notice__title"></div>').text(options.title))
+            .append($message);
 
         var $buttons = $form.find('#client_buttons_apply').closest('.form-buttons, .modal-form-buttons, .row, div').first();
         var $last = $form.find('.form-group').last();
