@@ -40,9 +40,7 @@
             .append($('<div class="mcp-notice__title"></div>').text(options.title))
             .append($message);
 
-        var $buttons = $form.find('#client_buttons_apply').closest('.form-buttons, .modal-form-buttons, .row, div').first();
-        var $last = $form.find('.form-group').last();
-        $alert.insertAfter($last.length ? $last : $buttons);
+        $alert.insertAfter($form.find('.form-group').last());
 
         return true;
     }
