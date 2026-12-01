@@ -31,14 +31,13 @@
         var mode = $form.find('#client_api_mode').val();
         if (mode && 'oauth2' !== mode) { return false; }
 
-        // own component (icon | title + message lines stacked), not core's .alert, so the layout holds in both themes
+        // core's info alert draws the icon, bar and colours (both themes); core lays its children side by side, so the title and lines go in ONE body that stacks them
         var $body = $('<div class="mcp-notice__body"></div>')
             .append($('<div class="mcp-notice__title"></div>').text(options.title))
             .append(line($, options.tokenLabel, options.tokenUrl, options))
             .append(line($, options.mcpLabel, options.mcpUrl, options))
             .append($('<div class="mcp-notice__line"></div>').text(options.grantType));
-        var $alert = $('<div class="mcp-notice ' + ALERT_CLASS + '" role="note"></div>')
-            .append('<i class="ri-information-line mcp-notice__icon" aria-hidden="true"></i>')
+        var $alert = $('<div class="alert alert-info mcp-notice ' + ALERT_CLASS + '" role="note"></div>')
             .append($body);
 
         var $buttons = $form.find('#client_buttons_apply').closest('.form-buttons, .modal-form-buttons, .row, div').first();
