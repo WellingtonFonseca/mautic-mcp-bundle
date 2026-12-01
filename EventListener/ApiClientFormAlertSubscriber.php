@@ -46,7 +46,8 @@ class ApiClientFormAlertSubscriber implements EventSubscriberInterface
 
         $siteUrl = trim((string) $this->coreParametersHelper->get('site_url'));
         if ('' === $siteUrl) {
-            $siteUrl = (string) $this->requestStack->getCurrentRequest()?->getSchemeAndHttpHost();
+            $request = $this->requestStack->getCurrentRequest();
+            $siteUrl = (string) $request?->getSchemeAndHttpHost().(string) $request?->getBasePath();
         }
         $siteUrl = rtrim($siteUrl, '/');
 

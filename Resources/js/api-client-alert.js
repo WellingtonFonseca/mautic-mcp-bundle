@@ -11,8 +11,22 @@
     function line($, label, value, options) {
         var $copy = $('<button type="button" class="btn btn-ghost btn-xs"></button>').text(options.copy).on('click', function () {
             var done = function () { $copy.text(options.copied); };
+            var fallback = function () {
+                // plain http (no navigator.clipboard) or a rejected write: select a temporary textarea and execCommand
+                var doc = root.document;
+                var area = doc.createElement('textarea');
+                area.value = value;
+                area.style.position = 'fixed';
+                area.style.opacity = '0';
+                doc.body.appendChild(area);
+                area.select();
+                try { if (doc.execCommand('copy')) { done(); } } catch (e) { /* nothing more to try */ }
+                doc.body.removeChild(area);
+            };
             if (root.navigator && root.navigator.clipboard) {
-                root.navigator.clipboard.writeText(value).then(done);
+                root.navigator.clipboard.writeText(value).then(done).catch(fallback);
+            } else {
+                fallback();
             }
         });
 
@@ -48,8 +62,10 @@
     function install($, options) {
         if (!$) { return; }
         var run = function () { add($, options); };
-        $(document).ajaxComplete(function () { setTimeout(run, 0); });
-        $(document).on('change', '#client_api_mode', function () { setTimeout(run, 300); });
+        // the script is injected again on every page load: unbind our namespaced handlers before binding, so they never pile up
+        $(document).off('.mcpApiClientAlert')
+            .on('ajaxComplete.mcpApiClientAlert', function () { setTimeout(run, 0); })
+            .on('change.mcpApiClientAlert', '#client_api_mode', function () { setTimeout(run, 300); });
         $(run);
     }
 
