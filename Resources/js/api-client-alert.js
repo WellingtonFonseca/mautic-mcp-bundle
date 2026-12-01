@@ -16,7 +16,7 @@
             }
         });
 
-        return $('<span class="mcp-api-client-alert__item"></span>')
+        return $('<div class="mcp-notice__line"></div>')
             .append($('<span></span>').text(label + ' '))
             .append($('<code></code>').text(value))
             .append(' ')
@@ -31,11 +31,15 @@
         var mode = $form.find('#client_api_mode').val();
         if (mode && 'oauth2' !== mode) { return false; }
 
-        var $alert = $('<div class="alert alert-info ' + ALERT_CLASS + '"></div>')
-            .append($('<strong class="mcp-api-client-alert__title"></strong>').text(options.title))
+        // own component (icon | title + message lines stacked), not core's .alert, so the layout holds in both themes
+        var $body = $('<div class="mcp-notice__body"></div>')
+            .append($('<div class="mcp-notice__title"></div>').text(options.title))
             .append(line($, options.tokenLabel, options.tokenUrl, options))
             .append(line($, options.mcpLabel, options.mcpUrl, options))
-            .append($('<span class="mcp-api-client-alert__item"></span>').text(options.grantType));
+            .append($('<div class="mcp-notice__line"></div>').text(options.grantType));
+        var $alert = $('<div class="mcp-notice ' + ALERT_CLASS + '" role="note"></div>')
+            .append('<i class="ri-information-line mcp-notice__icon" aria-hidden="true"></i>')
+            .append($body);
 
         var $buttons = $form.find('#client_buttons_apply').closest('.form-buttons, .modal-form-buttons, .row, div').first();
         var $last = $form.find('.form-group').last();

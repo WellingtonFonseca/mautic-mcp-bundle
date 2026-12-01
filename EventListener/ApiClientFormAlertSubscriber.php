@@ -62,10 +62,10 @@ class ApiClientFormAlertSubscriber implements EventSubscriberInterface
         ];
 
         $customContentEvent->addContent(
-            // inline: title and items side by side, wrapping only when the line is full (core's alert would stack them)
-            '<style>.mcp-api-client-alert{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;margin:15px 15px 0}'
-            .'.mcp-api-client-alert__item{white-space:nowrap}.mcp-api-client-alert code{white-space:normal;word-break:break-all}'
-            .'.mcp-api-client-alert .btn{margin-left:4px}</style>'
+            // the notice component: icon on the left, title and message lines stacked on the right; colours are core's info alert ones
+            '<style>.mcp-notice{display:flex;align-items:flex-start;gap:12px;margin:15px 15px 0;padding:12px 16px;border:1px solid #bce8f1;border-radius:4px;background:#d9edf7;color:#31708f}'
+            .'.mcp-notice__icon{flex:none;font-size:20px;line-height:1.2}.mcp-notice__body{min-width:0}.mcp-notice__title{font-weight:600;margin-bottom:4px}'
+            .'.mcp-notice__line{margin-top:2px}.mcp-notice code{word-break:break-all}.mcp-notice .btn{margin-left:4px}</style>'
             .'<script>'.$script.';mauticMcpApiClientAlertApi.install(mQuery,'.json_encode($options, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR).');</script>'
         );
     }
