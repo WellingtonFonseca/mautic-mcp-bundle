@@ -62,7 +62,11 @@ class ApiClientFormAlertSubscriber implements EventSubscriberInterface
         ];
 
         $customContentEvent->addContent(
-            '<script>'.$script.';mauticMcpApiClientAlertApi.install(mQuery,'.json_encode($options, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR).');</script>'
+            // inline: title and items side by side, wrapping only when the line is full (core's alert would stack them)
+            '<style>.mcp-api-client-alert{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;margin:15px 15px 0}'
+            .'.mcp-api-client-alert__item{white-space:nowrap}.mcp-api-client-alert code{white-space:normal;word-break:break-all}'
+            .'.mcp-api-client-alert .btn{margin-left:4px}</style>'
+            .'<script>'.$script.';mauticMcpApiClientAlertApi.install(mQuery,'.json_encode($options, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR).');</script>'
         );
     }
 }

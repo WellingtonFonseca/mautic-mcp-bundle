@@ -16,7 +16,7 @@
             }
         });
 
-        return $('<div class="mb-xs"></div>')
+        return $('<span class="mcp-api-client-alert__item"></span>')
             .append($('<span></span>').text(label + ' '))
             .append($('<code></code>').text(value))
             .append(' ')
@@ -32,10 +32,10 @@
         if (mode && 'oauth2' !== mode) { return false; }
 
         var $alert = $('<div class="alert alert-info ' + ALERT_CLASS + '"></div>')
-            .append($('<strong></strong>').text(options.title))
+            .append($('<strong class="mcp-api-client-alert__title"></strong>').text(options.title))
             .append(line($, options.tokenLabel, options.tokenUrl, options))
             .append(line($, options.mcpLabel, options.mcpUrl, options))
-            .append($('<div></div>').text(options.grantType));
+            .append($('<span class="mcp-api-client-alert__item"></span>').text(options.grantType));
 
         var $buttons = $form.find('#client_buttons_apply').closest('.form-buttons, .modal-form-buttons, .row, div').first();
         var $last = $form.find('.form-group').last();
