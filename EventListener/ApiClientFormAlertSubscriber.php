@@ -62,8 +62,13 @@ class ApiClientFormAlertSubscriber implements EventSubscriberInterface
         ];
 
         $customContentEvent->addContent(
-            // core's info alert (icon, bar, colours) lays its children in a row: the body holds title and lines stacked
-            '<style>.mcp-notice{margin:15px 15px 0}.mcp-notice__body{min-width:0}.mcp-notice__title{font-weight:600;margin-bottom:4px}'
+            // the notice component: core's info alert design (its theme tokens, 5px left bar, remixicon info icon), kept here so the plugin
+            // controls the layout: icon at the top beside the title, the message lines stacked under the title
+            '<style>.mcp-notice{display:flex;align-items:flex-start;gap:10px;position:relative;overflow:hidden;margin:15px 15px 0;padding:15px 15px 15px 20px;'
+            .'color:var(--text-primary);background-color:var(--notification-background-info);border-radius:var(--border-radius-sm)}'
+            .'.mcp-notice:after{content:"";position:absolute;left:0;top:0;width:5px;height:100%;background-color:var(--support-info)}'
+            .'.mcp-notice:before{content:"\\F448";flex:none;font-family:"remixicon";font-size:22px;line-height:1;color:var(--support-info)}'
+            .'.mcp-notice__body{min-width:0}.mcp-notice__title{font-weight:600;line-height:22px;margin-bottom:4px}'
             .'.mcp-notice__line{margin-top:2px}.mcp-notice code{word-break:break-all}.mcp-notice .btn{margin-left:4px}</style>'
             .'<script>'.$script.';mauticMcpApiClientAlertApi.install(mQuery,'.json_encode($options, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR).');</script>'
         );
