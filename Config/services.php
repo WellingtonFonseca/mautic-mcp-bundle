@@ -35,7 +35,7 @@ return function (ContainerConfigurator $configurator): void {
         ->exclude('../{'.implode(',', array_merge(MauticCoreExtension::DEFAULT_EXCLUDES, ['Integration/MauticMcpIntegration.php', 'Mcp/Prompt/MarkdownPrompt.php'])).'}');
 
     // Recipes that use the access, segment and campaign tools (Mcp/Recipes/*.md, read by MarkdownPrompt).
-    array_map(static fn (string $mcpRecipe) => $services->set('mautic_mcp.recipe.'.$mcpRecipe, \MauticPlugin\MauticMcpBundle\Mcp\Prompt\MarkdownPrompt::class)->args([__DIR__.'/../Mcp/Recipes/'.$mcpRecipe.'.md'])->tag('mautic_mcp.prompt'), ['access-clone-roles', 'access-clone-users', 'access-audit-permissions', 'access-edit-role-safely', 'segments-audit', 'campaign-health', 'settings-replicate']);
+    array_map(static fn (string $mcpRecipe) => $services->set('mautic_mcp.recipe.'.$mcpRecipe, \MauticPlugin\MauticMcpBundle\Mcp\Prompt\MarkdownPrompt::class)->args([__DIR__.'/../Mcp/Recipes/'.$mcpRecipe.'.md'])->tag('mautic_mcp.prompt'), ['access-clone-roles', 'access-clone-users', 'access-audit-permissions', 'access-edit-role-safely', 'segments-audit', 'campaign-health', 'settings-replicate', 'confirm-simulation']);
 
     // A plain string argument cannot be autowired (the launcher runs mautic:segments:update in the background).
     $services->set(SegmentRebuildLauncher::class)->args(['%kernel.project_dir%', null]);

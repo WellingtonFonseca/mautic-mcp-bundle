@@ -18,7 +18,7 @@ Make the users of a TARGET instance equal to the users of a SOURCE (model) insta
 2. SOURCE `access_users_export` `{}` (or `{"roleName": "<role>"}` for one role). Keep the `users` list as it is, including `passwordHash`.
 3. TARGET `access_users_apply` `{"definitions": <users>, "dryRun": true}` (dryRun is the default; `sendReset` false). Read the report: per user `created`, `changed`, `changes`, `skipped`, `skipReasons`; top level `blockedBy`, `onlyOnTarget`, `applied` (false in a dryRun).
 4. Show the user: users to create, to change (what changes), skipped with reasons, and `onlyOnTarget` (users that exist only on the target: they stay as they are). Ask OK.
-5. TARGET `access_users_apply` with the same body and `"dryRun": false`. Keep `sendReset` false: with true each CREATED user gets a password-reset e-mail; use it only if the user asks.
+5. Apply with the confirmation key (recipe `confirm-simulation`): show the report and `confirmation.key`, wait for the user's "<key> sim", then `confirm_action` `{"key": "<key>", "decision": "sim"}`; never re-call the tool with `"dryRun": false`. Keep `sendReset` false: with true each CREATED user gets a password-reset e-mail; use it only if the user asks.
 6. Verify: TARGET `access_users_apply` again with `"dryRun": true`: every user must be `changed=false` and `skipped=false`.
 
 ## Verify

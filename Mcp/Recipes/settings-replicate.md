@@ -17,7 +17,7 @@ The user asks to make a setting of a TARGET instance equal to the REFERENCE inst
 2. TARGET `settings_diff` `{"settings": <payload>, "keys": ["<key or group>"]}`. Read-only. Per key: `changed`, `before`, `after`, `diff`, `warnings`, `error`. `changed=false` everywhere: stop, already equal.
 3. Show the user the diff (added, removed, moved) and the warnings. Ask OK before step 4 when something is removed.
 4. TARGET `settings_apply` with the same body plus `"source": "<reference instance>"` (dryRun is the default: still saves nothing). Add `"strict": true` to save nothing when anything is wrong.
-5. TARGET `settings_apply` again with `"dryRun": false`. One write and one cache refresh.
+5. Apply with the confirmation key (recipe `confirm-simulation`): show the report and `confirmation.key`, wait for the user's "<key> sim", then `confirm_action` `{"key": "<key>", "decision": "sim"}`; never re-call the tool with `"dryRun": false`. One write and one cache refresh.
 6. Verify: TARGET `settings_diff` again: `changed=false` for the key.
 
 ## Examples

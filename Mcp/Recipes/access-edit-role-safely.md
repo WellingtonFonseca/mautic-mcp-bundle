@@ -18,7 +18,7 @@ Change the description, admin flag or permissions of ONE existing role on one in
 3. Build the new `permissions` from the one in step 1 (add or take out names). Do not rename the role (not supported).
 4. `access_role_update` `{"name": "<role>", "permissions": <full new matrix>, "dryRun": true}` (dryRun is the default). Only send the fields you change; omitted fields keep their value.
 5. Read the report: `added`, `removed`, `unknownPermissions`, `usersAffected`, `blockedBy`. Show the user what is added and removed and how many users are affected. Ask OK.
-6. Same call with `"dryRun": false`.
+6. Apply with the confirmation key (recipe `confirm-simulation`): show the report and `confirmation.key`, wait for the user's "<key> sim", then `confirm_action` `{"key": "<key>", "decision": "sim"}`; never re-call the tool with `"dryRun": false`.
 
 ## Verify
 - `access_role_get_definition` again: equals your new definition.
@@ -31,4 +31,4 @@ Change the description, admin flag or permissions of ONE existing role on one in
 - Error "admin role has no permission matrix": the role is admin; to give a matrix send `"isAdmin": false` too. Confirm with the user first: it takes full access away.
 - Role not found: check the exact name with `access_roles_list`.
 - Permission error / admin only: the connection is not an admin; stop.
-- Wrong change applied: restore the "before" from step 1 with `access_role_apply_definition` `{"definition": <before>, "mode": "replace", "dryRun": true}`, show the report, then `dryRun: false` with the user's OK.
+- Wrong change applied: restore the "before" from step 1 with `access_role_apply_definition` `{"definition": <before>, "mode": "replace", "dryRun": true}`, show the report, then apply with `confirm_action` (recipe `confirm-simulation`) with the user's OK.
