@@ -2,6 +2,9 @@
 
 Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD" e uma linha "- " por mudança (a tela do plugin lê este arquivo).
 
+## 2026-12-02
+- Novas ferramentas MCP só leitura, só para administrador: campaigns_prefixes_get (prefixos de campanhas) e segments_prefixes_get (prefixos de segmentos). Mesmos dados de settings_prefixes_get com o tipo fixo, para a IA encontrar os prefixos de cada um sem argumentos
+
 ## 2026-12-01
 <!-- v0.25.0 -->
 - No formulário de credencial OAuth2 em Configurações > Credenciais de API, um aviso mostra a URL exata do Access Token e do endpoint MCP desta instância, com o tipo de concessão (Client Credentials) e um botão Copiar em cada URL
