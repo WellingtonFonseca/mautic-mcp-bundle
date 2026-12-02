@@ -78,3 +78,10 @@ The three other plugins have a copy of this tab with their own prefix (../wiki/p
 ## Tool input schemas
 - `tools/list` passes every `inputSchema` through `SchemaNormalizer::normalize` to satisfy OpenAI STRICT mode (n8n): every object has `additionalProperties:false` and `required` lists ALL properties; optional ones accept `null`; a free-form object (no declared `properties`) is exposed as a string holding a JSON object; only OpenAI-supported keywords stay (`default` moves into the description).
 - `JsonRpcServer` runs `SchemaNormalizer::coerceArguments` (against the ORIGINAL schema) before `tool->call`: drops nulls, decodes the JSON strings; invalid JSON returns `isError` text. Tools still see the original shape, so new tools need no special schema work. Declare real `properties` instead of a free-form object when the keys are known. `scripts/check-tool-schemas.php` checks a live server (needs a token).
+
+## dryRun confirmation key
+- A write tool (and the REST write routes via `ConfirmationService::withKey`) returns a `confirmation` block in its dryRun report. `confirm_action` and `POST /api/confirmations/{key}` answer it. `dryRun=false` still saves directly.
+- Stored args are encrypted. A key is deleted only after the apply succeeded: it is claimed before applying and put back when the apply fails or is blocked.
+- Keys last 7 days; `mautic:mcp:confirmations:purge` deletes expired ones.
+- Unknown, expired and foreign keys give the same 404 (no hint of existence).
+- A new write tool needs a runner entry (`RestConfirmationRunner` for REST), or its key cannot be applied.

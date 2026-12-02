@@ -63,6 +63,8 @@ grupo: Ferramentas
 - Receitas de acessos: `access-clone-roles`, `access-clone-users`, `access-audit-permissions` e `access-edit-role-safely` (clonar papéis e usuários de uma instância modelo, auditar permissões, editar um papel com segurança).
 - As receitas também aparecem como **prompts** MCP (`prompts/list`, `prompts/get`).
 - Os plugins parceiros somam as suas ferramentas à lista (por exemplo, as de Custom Objects).
+| `confirm_action` | Responde a chave de confirmação (`key`, um UUID) que uma ferramenta de gravação devolveu no bloco `confirmation` do relatório `dryRun`. `decision` `sim` simula de novo: se os dados mudaram, nada é salvo e vem um novo relatório com nova chave (`changed`); se são os mesmos, grava (`applied`, ou `blocked` se uma regra recusar; a chave continua válida). `não` apaga a chave e não salva (`discarded`). Só vale a chave do próprio usuário e cliente OAuth; validade de 7 dias. Chamar a ferramenta com `dryRun` false grava direto, sem chave | Sim |
+
 
 ## 7. Dados devolvidos {#retornos}
 
