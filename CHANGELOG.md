@@ -5,6 +5,7 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 ## 2026-12-02
 <!-- v0.27.0 -->
 <!-- v0.28.0 -->
+<!-- v0.29.0 -->
 - Livro de receitas: nova receita confirm-simulation ensina a IA a mostrar a simulação com a chave de confirmação, esperar o sim ou não do usuário e chamar confirm_action. As receitas que gravam (clonar papéis, clonar usuários, editar papel, replicar configurações) agora apontam para ela em vez de repetir dryRun false
 - Chave de confirmação no dryRun: as ferramentas MCP que gravam (papéis, usuários, configurações) e as rotas REST de gravação agora devolvem, no relatório de simulação, um bloco confirmation com uma chave (UUID) válida por 7 dias. A nova ferramenta confirm_action (key e decision sim ou não) aplica a simulação ou a descarta. Se os dados mudaram desde a simulação, nada é gravado e vem um novo relatório com nova chave. Chamar com dryRun false continua gravando direto. Pela API REST: GET e POST /api/confirmations/{key}
 - Novas ferramentas MCP só leitura, só para administrador: campaigns_prefixes_get (prefixos de campanhas) e segments_prefixes_get (prefixos de segmentos). Mesmos dados de settings_prefixes_get com o tipo fixo, para a IA encontrar os prefixos de cada um sem argumentos
