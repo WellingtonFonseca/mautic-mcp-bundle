@@ -13,7 +13,7 @@ class JsonRpcServer
     private const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
     private const DEFAULT_VERSION    = '2025-06-18';
 
-    public function __construct(private ToolRegistry $registry, private PromptRegistry $prompts, private ConfirmationService $confirmations, private string $version)
+    public function __construct(private ToolRegistry $registry, private PromptRegistry $prompts, private string $version, private ?ConfirmationService $confirmations = null)
     {
     }
 
@@ -144,7 +144,7 @@ class JsonRpcServer
     private function withConfirmation(ToolInterface $tool, array $args, array $result): array
     {
         $report = $result['structuredContent'] ?? null;
-        if (!$this->isWriteTool($tool) || false === ($args['dryRun'] ?? true) || !empty($result['isError']) || !is_array($report)) {
+        if (null === $this->confirmations || !$this->isWriteTool($tool) || false === ($args['dryRun'] ?? true) || !empty($result['isError']) || !is_array($report)) {
             return $result;
         }
         unset($args['dryRun']);
