@@ -6,6 +6,8 @@ namespace MauticPlugin\MauticMcpBundle\Controller\Api;
 
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MauticMcpBundle\Exception\SettingsException;
+use MauticPlugin\MauticMcpBundle\Service\Confirmation\ConfirmationService;
+use MauticPlugin\MauticMcpBundle\Service\Confirmation\RestConfirmationRunner;
 use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsReader;
 use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsReplicator;
 use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsWriter;
@@ -25,10 +27,12 @@ use Symfony\Component\HttpFoundation\Response;
  *   GET /api/settings/export?keys=contact_columns,prefixes   (keys or group names; none = the default bundle)
  *   POST /api/settings/diff              {settings{export payload}, keys[]?, modes{key: replace|merge}?, strict=false}   read-only
  *   POST /api/settings/apply             {settings, keys[]?, modes?, strict=false, dryRun=true, source?}   writes only with dryRun=false
+ *
+ * A dryRun answer of the three write routes carries a "confirmation" block (key, expiresAt, howTo): POST /api/confirmations/{key} applies it.
  */
 class SettingsApiController extends AbstractController
 {
-    public function __construct(private SettingsReader $settings, private SettingsWriter $writer, private SettingsReplicator $replicator)
+    public function __construct(private SettingsReader $settings, private SettingsWriter $writer, private SettingsReplicator $replicator, private ConfirmationService $confirmations)
     {
     }
 
@@ -53,7 +57,7 @@ class SettingsApiController extends AbstractController
             return $this->error('"columns" must be a list of strings; strict and dryRun booleans.', Response::HTTP_BAD_REQUEST);
         }
 
-        return $this->guarded(fn (): array => $this->writer->setContactColumns($body['columns'], $strict, $dryRun, (string) ($body['source'] ?? '')), 'change');
+        return $this->guarded(fn (): array => $this->confirmations->withKey($this->writer->setContactColumns($body['columns'], $strict, $dryRun, (string) ($body['source'] ?? '')), RestConfirmationRunner::SETTINGS_CONTACT_COLUMNS, $body, $dryRun), 'change');
     }
 
     public function setPrefixesAction(Request $request): JsonResponse
@@ -64,7 +68,7 @@ class SettingsApiController extends AbstractController
             return $this->error('"kind" must be campaign or segment; "prefixes" a list of strings; mode a string; dryRun a boolean.', Response::HTTP_BAD_REQUEST);
         }
 
-        return $this->guarded(fn (): array => $this->writer->setPrefixes($body['kind'], $body['prefixes'], (string) ($body['mode'] ?? 'replace'), $dryRun, (string) ($body['source'] ?? '')), 'change');
+        return $this->guarded(fn (): array => $this->confirmations->withKey($this->writer->setPrefixes($body['kind'], $body['prefixes'], (string) ($body['mode'] ?? 'replace'), $dryRun, (string) ($body['source'] ?? '')), RestConfirmationRunner::SETTINGS_PREFIXES, $body, $dryRun), 'change');
     }
 
     public function diffAction(Request $request): JsonResponse
@@ -97,7 +101,11 @@ class SettingsApiController extends AbstractController
         }
 
         return $this->guarded(
-            fn (): array => $this->replicator->replicate($body['settings'], null === $keys ? null : array_values(array_map('strval', $keys)), $modes, $strict, $dryRun, (string) ($body['source'] ?? ''), $write),
+            function () use ($body, $keys, $modes, $strict, $dryRun, $write): array {
+                $report = $this->replicator->replicate($body['settings'], null === $keys ? null : array_values(array_map('strval', $keys)), $modes, $strict, $dryRun, (string) ($body['source'] ?? ''), $write);
+
+                return $write ? $this->confirmations->withKey($report, RestConfirmationRunner::SETTINGS_APPLY, $body, $dryRun) : $report;
+            },
             $write ? 'change' : 'read'
         );
     }

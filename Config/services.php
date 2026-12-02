@@ -9,6 +9,7 @@ use MauticPlugin\MauticMcpBundle\Mcp\PromptRegistry;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\ToolInterface;
 use MauticPlugin\MauticMcpBundle\Mcp\ToolRegistry;
 use MauticPlugin\MauticMcpBundle\Service\ClientRegistrar;
+use MauticPlugin\MauticMcpBundle\Service\Confirmation\ConfirmationService;
 use MauticPlugin\MauticMcpBundle\Service\Pkce;
 use MauticPlugin\MauticMcpBundle\Service\Segment\SegmentRebuildLauncher;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -40,6 +41,12 @@ return function (ContainerConfigurator $configurator): void {
 
     // Core registers the columns dictionary under a service id, not its class name, so it is not autowired.
     $services->set(\MauticPlugin\MauticMcpBundle\Service\Settings\SettingsReader::class)->arg('$columnsDictionary', service('mautic.lead.columns.dictionary'));
+
+    // Core's encryption helper and table prefix are not autowired by type here.
+    $services->set(ConfirmationService::class)
+        ->arg('$db', service('database_connection'))
+        ->arg('$encryption', service('mautic.helper.encryption'))
+        ->arg('$tablePrefix', '%mautic.db_table_prefix%');
 
     $services->set(Pkce::class)->arg('$cache', service('mautic.helper.cache_storage'));
     $services->set(ClientRegistrar::class)->arg('$cache', service('mautic.helper.cache_storage'));

@@ -74,10 +74,21 @@ $mcpSettingsRoutes = (static function (): array {
     ];
 })();
 
+// The confirmation of a dryRun (see ConfirmationApiController): the key is a UUID.
+$mcpConfirmationRoutes = (static function (): array {
+    $c   = 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\ConfirmationApiController::';
+    $key = ['key' => '[0-9a-fA-F-]{36}'];
+
+    return [
+        'mautic_mcp_api_confirmation_show'   => ['path' => '/confirmations/{key}', 'controller' => $c.'showAction', 'method' => 'GET', 'requirements' => $key],
+        'mautic_mcp_api_confirmation_answer' => ['path' => '/confirmations/{key}', 'controller' => $c.'answerAction', 'method' => 'POST', 'requirements' => $key],
+    ];
+})();
+
 return [
     'name'        => 'Mautic MCP',
     'description' => 'Prepares Mautic to receive AI agents through the MCP protocol, at /api/mcp, with OAuth2 login.',
-    'version'     => '0.26.0',
+    'version'     => '0.27.0',
     'author'      => 'Wellington Fonseca',
     'routes'      => [
         'api' => array_merge([
@@ -86,7 +97,7 @@ return [
                 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\McpController::endpointAction',
                 'method'     => ['POST', 'GET', 'DELETE'],
             ],
-        ], $mcpAccessRoutes, $mcpSegmentRoutes, $mcpCampaignRoutes, $mcpPatchesRoutes, $mcpSettingsRoutes),
+        ], $mcpAccessRoutes, $mcpSegmentRoutes, $mcpCampaignRoutes, $mcpPatchesRoutes, $mcpSettingsRoutes, $mcpConfirmationRoutes),
         'public' => [
             'mautic_mcp_oauth_protected_resource' => [
                 'path'       => '/.well-known/oauth-protected-resource',

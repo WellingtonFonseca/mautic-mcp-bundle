@@ -8,6 +8,8 @@ use Mautic\CoreBundle\Security\Permissions\CorePermissions;
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MauticMcpBundle\Exception\AccessDefinitionException;
 use MauticPlugin\MauticMcpBundle\Service\Access\AccessRoleDefinition;
+use MauticPlugin\MauticMcpBundle\Service\Confirmation\ConfirmationService;
+use MauticPlugin\MauticMcpBundle\Service\Confirmation\RestConfirmationRunner;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -24,7 +26,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class AccessRoleApiController extends AbstractController
 {
-    public function __construct(private AccessRoleDefinition $roles, private CorePermissions $security)
+    public function __construct(private AccessRoleDefinition $roles, private CorePermissions $security, private ConfirmationService $confirmations)
     {
     }
 
@@ -65,7 +67,9 @@ class AccessRoleApiController extends AbstractController
                 throw new AccessDefinitionException('Unauthorized.', Response::HTTP_UNAUTHORIZED);
             }
 
-            return $this->roles->apply(array_values($definitions), (string) ($body['mode'] ?? AccessRoleDefinition::MODE_REPLACE), $dryRun, $strict, $caller, (string) ($body['source'] ?? ''));
+            $report = $this->roles->apply(array_values($definitions), (string) ($body['mode'] ?? AccessRoleDefinition::MODE_REPLACE), $dryRun, $strict, $caller, (string) ($body['source'] ?? ''));
+
+            return $this->confirmations->withKey($report, RestConfirmationRunner::ACCESS_ROLES_APPLY, ['definitions' => array_values($definitions)] + $body, $dryRun);
         }, true);
     }
 

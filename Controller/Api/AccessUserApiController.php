@@ -7,6 +7,8 @@ namespace MauticPlugin\MauticMcpBundle\Controller\Api;
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MauticMcpBundle\Exception\AccessDefinitionException;
 use MauticPlugin\MauticMcpBundle\Service\Access\AccessUserDefinition;
+use MauticPlugin\MauticMcpBundle\Service\Confirmation\ConfirmationService;
+use MauticPlugin\MauticMcpBundle\Service\Confirmation\RestConfirmationRunner;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -23,7 +25,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class AccessUserApiController extends AbstractController
 {
-    public function __construct(private AccessUserDefinition $users)
+    public function __construct(private AccessUserDefinition $users, private ConfirmationService $confirmations)
     {
     }
 
@@ -50,7 +52,7 @@ class AccessUserApiController extends AbstractController
             return $this->error('dryRun and sendReset must be booleans.', Response::HTTP_BAD_REQUEST);
         }
 
-        return $this->guarded(fn (User $caller): array => $this->users->apply(array_values($body['definitions']), $dryRun, $sendReset, $caller, (string) ($body['source'] ?? '')));
+        return $this->guarded(fn (User $caller): array => $this->confirmations->withKey($this->users->apply(array_values($body['definitions']), $dryRun, $sendReset, $caller, (string) ($body['source'] ?? '')), RestConfirmationRunner::ACCESS_USERS_APPLY, $body, $dryRun));
     }
 
     public function deleteAction(int $id): JsonResponse
