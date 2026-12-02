@@ -6,6 +6,7 @@ namespace MauticPlugin\MauticMcpBundle\Service\Confirmation;
 
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MauticMcpBundle\Exception\ConfirmationException;
+use MauticPlugin\MauticMcpBundle\Mcp\ToolRegistry;
 use MauticPlugin\MauticMcpBundle\Service\Access\AccessRoleDefinition;
 use MauticPlugin\MauticMcpBundle\Service\Access\AccessUserDefinition;
 use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsReplicator;
@@ -14,7 +15,7 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
 
 /**
  * Runs the REST write operations of the bundle again, for a confirmation key: the same services as the routes, as the current user, so every
- * guard of the operation runs again. The key's "tool" is the name of the route's operation (REST_TOOLS).
+ * guard of the operation runs again. Custom Objects keys (CUSTOM_OBJECTS_TOOLS) are replayed through their MCP tool. The key's "tool" is the name of the route's operation (REST_TOOLS).
  */
 class RestConfirmationRunner
 {
@@ -24,12 +25,21 @@ class RestConfirmationRunner
     public const ACCESS_ROLES_APPLY       = 'access_roles_apply';
     public const ACCESS_USERS_APPLY       = 'access_users_apply';
 
+    /** Custom Objects routes whose key stores the arguments of the equivalent MCP tool: replayed through that tool (same guards). */
+    public const CUSTOM_OBJECTS_TOOLS = [
+        'custom_objects_apply_definition',
+        'custom_objects_delete_object',
+        'custom_objects_edit_definition',
+        'custom_objects_delete_field',
+    ];
+
     public function __construct(
         private SettingsWriter $writer,
         private SettingsReplicator $replicator,
         private AccessRoleDefinition $roles,
         private AccessUserDefinition $users,
         private TokenStorageInterface $tokens,
+        private \Closure $registry,
     ) {
     }
 
@@ -42,6 +52,10 @@ class RestConfirmationRunner
     {
         $caller = $this->tokens->getToken()?->getUser();
         $source = (string) ($args['source'] ?? '');
+
+        if (in_array($tool, self::CUSTOM_OBJECTS_TOOLS, true)) {
+            return $this->runTool($tool, $args, $dryRun);
+        }
 
         return match ($tool) {
             self::SETTINGS_CONTACT_COLUMNS => $this->admin($caller) ?? $this->writer->setContactColumns((array) ($args['columns'] ?? []), (bool) ($args['strict'] ?? false), $dryRun, $source),
@@ -63,6 +77,31 @@ class RestConfirmationRunner
                 : throw new ConfirmationException(),
             default => throw new ConfirmationException(),
         };
+    }
+
+    /**
+     * Replays a stored call through its MCP tool. A tool error is thrown, so the key stays valid.
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
+    private function runTool(string $name, array $args, bool $dryRun): array
+    {
+        if ('custom_objects_edit_definition' === $name && [] === ($args['changes'] ?? [])) {
+            // a PATCH with only {dryRun:true} stores no changes: the tool refuses an empty edit
+            throw new ConfirmationException('This simulation had no "changes" to apply; send the PATCH again with the changes and dryRun=true to get a new key.', 422);
+        }
+        $tool = ($this->registry)()->get($name);
+        if (null === $tool) {
+            throw new ConfirmationException('The tool of this key is not available (is the plugin enabled?).', 409);
+        }
+        $result = $tool->call($args + ['dryRun' => $dryRun]);
+        if (!empty($result['isError']) || !is_array($result['structuredContent'] ?? null)) {
+            throw new ConfirmationException((string) ($result['content'][0]['text'] ?? 'The tool refused the call.'), 409);
+        }
+
+        return $result['structuredContent'];
     }
 
     /** Settings are for an admin (like the settings routes); never returns a value, it only throws. */

@@ -53,6 +53,9 @@ return function (ContainerConfigurator $configurator): void {
     // confirm_action runs the other tools: it takes the registry as a closure (the registry holds it).
     $services->set(\MauticPlugin\MauticMcpBundle\Mcp\Tool\ConfirmActionTool::class)->arg('$registry', service_closure(ToolRegistry::class));
 
+    // The REST confirmation runner replays Custom Objects keys through their MCP tools: same closure.
+    $services->set(\MauticPlugin\MauticMcpBundle\Service\Confirmation\RestConfirmationRunner::class)->arg('$registry', service_closure(ToolRegistry::class));
+
     $services->set(Pkce::class)->arg('$cache', service('mautic.helper.cache_storage'));
     $services->set(ClientRegistrar::class)->arg('$cache', service('mautic.helper.cache_storage'));
     $services->set(ToolRegistry::class)->arg('$tools', tagged_iterator('mautic_mcp.tool'));
