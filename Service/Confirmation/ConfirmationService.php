@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MauticPlugin\MauticMcpBundle\Service\Confirmation;
 
 use Doctrine\DBAL\Connection;
+use FOS\OAuthServerBundle\Model\AccessTokenManagerInterface;
 use Mautic\CoreBundle\Helper\EncryptionHelper;
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MauticMcpBundle\Exception\ConfirmationException;
@@ -13,7 +14,7 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
 /**
  * The confirmation keys of the dryRun flow: a write tool (or REST route) that ran as dryRun stores its arguments under a random UUID; the user
  * answers "sim" (apply) or "não" (discard) for that key. A key is valid 7 days, for one user (and one OAuth client when there is one), and is
- * deleted only after the apply succeeded. The stored arguments are encrypted (they can hold passwords).
+ * deleted only after the apply succeeded (it is claimed before applying and put back when the apply fails or is blocked). The stored arguments are encrypted (they can hold passwords).
  */
 class ConfirmationService
 {
@@ -22,7 +23,7 @@ class ConfirmationService
     public const CHANNEL_MCP  = 'mcp';
     public const CHANNEL_REST = 'rest';
 
-    public function __construct(private Connection $db, private EncryptionHelper $encryption, private TokenStorageInterface $tokens, private ?string $tablePrefix = null)
+    public function __construct(private Connection $db, private EncryptionHelper $encryption, private TokenStorageInterface $tokens, private AccessTokenManagerInterface $accessTokens, private ?string $tablePrefix = null)
     {
     }
 
@@ -80,7 +81,7 @@ class ConfirmationService
     /**
      * The row of the key for the current user (and client), still valid. Anything else gives the same error, so a key cannot be probed.
      *
-     * @return array{id: string, tool: string, args: array<string, mixed>, fingerprint: string, channel: string, expiresAt: string}
+     * @return array{id: string, tool: string, args: array<string, mixed>, fingerprint: string, channel: string, expiresAt: string, row: array<string, mixed>}
      */
     public function load(string $key): array
     {
@@ -101,6 +102,7 @@ class ConfirmationService
             'fingerprint' => (string) $row['fingerprint'],
             'channel'     => (string) $row['channel'],
             'expiresAt'   => (new \DateTimeImmutable((string) $row['expires_at'], new \DateTimeZone('UTC')))->format(\DATE_ATOM),
+            'row'         => $row,
         ];
     }
 
@@ -112,7 +114,7 @@ class ConfirmationService
      * @param callable(string, array<string, mixed>, bool): array<string, mixed> $run          (tool, args, dryRun) => report; runs as the current user
      * @param string[]                                                           $fingerprintIgnore
      *
-     * @return array<string, mixed> {status: applied|changed|discarded, result|report, confirmation?}
+     * @return array<string, mixed> {status: applied|blocked|changed|discarded, result|report, confirmation?}
      */
     public function answer(string $key, string $decision, callable $run, array $fingerprintIgnore = []): array
     {
@@ -128,17 +130,53 @@ class ConfirmationService
             return ['status' => 'discarded'];
         }
 
-        $report = $run($row['tool'], $row['args'], true);
-        if ($this->fingerprint($report, $fingerprintIgnore) !== $row['fingerprint']) {
-            $this->discard($key);
-
-            return ['status' => 'changed', 'report' => $report, 'confirmation' => $this->issue($row['tool'], $row['args'], $report, $row['channel'], $fingerprintIgnore)];
+        // Claim the key first (atomic DELETE): of two concurrent "sim" only one gets it and applies.
+        if (!$this->consume($key)) {
+            throw new ConfirmationException();
         }
 
-        $result = $run($row['tool'], $row['args'], false);
-        $this->consume($key);
+        try {
+            $report = $run($row['tool'], $row['args'], true);
+            if ($this->fingerprint($report, $fingerprintIgnore) !== $row['fingerprint']) {
+                return ['status' => 'changed', 'report' => $report, 'confirmation' => $this->issue($row['tool'], $row['args'], $report, $row['channel'], $fingerprintIgnore)];
+            }
+
+            $result = $run($row['tool'], $row['args'], false);
+        } catch (\Throwable $e) {
+            $this->restore($row['row']);
+
+            throw $e;
+        }
+
+        if ($this->blocked($result)) {
+            $this->restore($row['row']);
+
+            return ['status' => 'blocked', 'result' => $result];
+        }
 
         return ['status' => 'applied', 'result' => $result];
+    }
+
+    /**
+     * @param array<string, mixed> $result
+     */
+    private function blocked(array $result): bool
+    {
+        return false === ($result['applied'] ?? null) || !empty($result['blockedBy']);
+    }
+
+    /**
+     * Puts a claimed key back (the apply failed or was blocked), so the user can retry until it expires.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function restore(array $row): void
+    {
+        try {
+            $this->db->insert($this->table(), $row);
+        } catch (\Throwable) {
+            // the row is back already, or the table is gone: nothing to restore
+        }
     }
 
     /** Deletes the key (the user answered "não", or the data changed and a new key replaces it). */
@@ -208,11 +246,11 @@ class ConfirmationService
     private function clientId(): ?string
     {
         $token = $this->tokens->getToken();
-        if (null === $token || !method_exists($token, 'getToken')) {
+        if (null === $token || !method_exists($token, 'getToken') || !is_string($raw = $token->getToken()) || '' === $raw) {
             return null;
         }
-        $access = $token->getToken();
-        $client = is_object($access) && method_exists($access, 'getClient') ? $access->getClient() : null;
+        $access = $this->accessTokens->findTokenByToken($raw);
+        $client = null !== $access && method_exists($access, 'getClient') ? $access->getClient() : null;
         $id     = is_object($client) && method_exists($client, 'getId') ? $client->getId() : null;
 
         return null === $id ? null : (string) $id;

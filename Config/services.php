@@ -46,6 +46,7 @@ return function (ContainerConfigurator $configurator): void {
     $services->set(ConfirmationService::class)
         ->arg('$db', service('database_connection'))
         ->arg('$encryption', service('mautic.helper.encryption'))
+        ->arg('$accessTokens', service('fos_oauth_server.access_token_manager'))
         ->arg('$tablePrefix', '%mautic.db_table_prefix%');
 
     $services->set(Pkce::class)->arg('$cache', service('mautic.helper.cache_storage'));
