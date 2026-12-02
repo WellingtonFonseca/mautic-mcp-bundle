@@ -9,6 +9,7 @@ use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MauticMcpBundle\Controller\Api\AccessUserApiController;
 use MauticPlugin\MauticMcpBundle\Exception\AccessDefinitionException;
 use MauticPlugin\MauticMcpBundle\Service\Access\AccessUserDefinition;
+use MauticPlugin\MauticMcpBundle\Service\Confirmation\ConfirmationService;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -23,7 +24,7 @@ class AccessUserApiControllerTest extends TestCase
 {
     private function controller(AccessUserDefinition $users, bool $loggedIn = true, bool $admin = true): AccessUserApiController
     {
-        $controller = new AccessUserApiController($users);
+        $controller = new AccessUserApiController($users, $this->createMock(ConfirmationService::class));
         $storage    = new TokenStorage();
         if ($loggedIn) {
             $user = new User();

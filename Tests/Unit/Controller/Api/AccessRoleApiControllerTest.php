@@ -8,6 +8,7 @@ use Mautic\CoreBundle\Security\Permissions\CorePermissions;
 use MauticPlugin\MauticMcpBundle\Controller\Api\AccessRoleApiController;
 use MauticPlugin\MauticMcpBundle\Exception\AccessDefinitionException;
 use MauticPlugin\MauticMcpBundle\Service\Access\AccessRoleDefinition;
+use MauticPlugin\MauticMcpBundle\Service\Confirmation\ConfirmationService;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -21,7 +22,7 @@ class AccessRoleApiControllerTest extends TestCase
         $security = $this->createMock(CorePermissions::class);
         $security->method('isGranted')->with('user:roles:view')->willReturn($granted);
 
-        return new AccessRoleApiController($roles, $security);
+        return new AccessRoleApiController($roles, $security, $this->createMock(ConfirmationService::class));
     }
 
     public function testReadingNeedsUserRolesView(): void

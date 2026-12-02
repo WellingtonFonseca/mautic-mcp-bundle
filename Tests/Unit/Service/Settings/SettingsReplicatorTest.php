@@ -10,6 +10,7 @@ use MauticPlugin\MauticMcpBundle\Controller\Api\SettingsApiController;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Settings\SettingsApplyTool;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Settings\SettingsDiffTool;
 use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsCatalog;
+use MauticPlugin\MauticMcpBundle\Service\Confirmation\ConfirmationService;
 use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsReader;
 use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsReplicator;
 use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsWriter;
@@ -57,7 +58,10 @@ class SettingsReplicatorTest extends TestCase
 
     private function controller(SettingsReplicator $replicator): SettingsApiController
     {
-        return new class($this->createMock(SettingsReader::class), $this->createMock(SettingsWriter::class), $replicator) extends SettingsApiController {
+        $confirmations = $this->createMock(ConfirmationService::class);
+        $confirmations->method('withKey')->willReturnArgument(0);
+
+        return new class($this->createMock(SettingsReader::class), $this->createMock(SettingsWriter::class), $replicator, $confirmations) extends SettingsApiController {
             protected function getUser(): ?\Symfony\Component\Security\Core\User\UserInterface
             {
                 return new class extends User {

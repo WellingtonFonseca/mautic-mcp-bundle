@@ -9,6 +9,7 @@ use MauticPlugin\MauticMcpBundle\Mcp\PromptRegistry;
 use MauticPlugin\MauticMcpBundle\Mcp\ToolRegistry;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\AnnotatedToolInterface;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\ToolInterface;
+use MauticPlugin\MauticMcpBundle\Service\Confirmation\ConfirmationService;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
@@ -319,5 +320,122 @@ class JsonRpcServerTest extends TestCase
         $tools = $this->listTools(new ToolRegistry([$this->createAnnotatedTool('empty_annotations', [])]));
 
         $this->assertArrayNotHasKey('annotations', $tools['empty_annotations']);
+    }
+
+    /**
+     * @param array<string, mixed> $result
+     * @param array<string, mixed> $schema
+     */
+    private function createWriteTool(array $result, bool $readOnly = false, bool $withDryRun = true): ToolInterface
+    {
+        $schema = ['type' => 'object', 'properties' => $withDryRun ? ['dryRun' => ['type' => 'boolean']] : []];
+
+        return new class($result, $readOnly, $schema) implements AnnotatedToolInterface {
+            public function __construct(private array $result, private bool $readOnly, private array $schema) {}
+
+            public function name(): string
+            {
+                return 'write_tool';
+            }
+
+            public function description(): string
+            {
+                return 'write';
+            }
+
+            public function inputSchema(): array
+            {
+                return $this->schema;
+            }
+
+            public function outputSchema(): array
+            {
+                return ['type' => 'object'];
+            }
+
+            public function call(array $args): array
+            {
+                return $this->result;
+            }
+
+            public function annotations(): array
+            {
+                return ['readOnlyHint' => $this->readOnly];
+            }
+        };
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function callWith(ToolInterface $tool, ?ConfirmationService $service, array $args): array
+    {
+        $server = new JsonRpcServer(new ToolRegistry([$tool]), new PromptRegistry([]), '1.0.0', $service);
+
+        return $server->handle(json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'write_tool', 'arguments' => $args]]));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function okResult(): array
+    {
+        return ['structuredContent' => ['changed' => 2], 'content' => [['type' => 'text', 'text' => '{"changed":2}']]];
+    }
+
+    private function serviceExpecting(int $times): ConfirmationService
+    {
+        $service = $this->getMockBuilder(ConfirmationService::class)->disableOriginalConstructor()->onlyMethods(['issue'])->getMock();
+        $service->expects($this->exactly($times))->method('issue')
+            ->with('write_tool', ['name' => 'x'], ['changed' => 2], ConfirmationService::CHANNEL_MCP)
+            ->willReturn(['key' => '11111111-2222-4333-8444-555555555555', 'expiresAt' => '2030-01-01T00:00:00+00:00']);
+
+        return $service;
+    }
+
+    public function testWriteToolDryRunGetsConfirmationBlock(): void
+    {
+        foreach ([['name' => 'x', 'dryRun' => true], ['name' => 'x']] as $args) {
+            $result = $this->callWith($this->createWriteTool($this->okResult()), $this->serviceExpecting(1), $args)['result'];
+            $block  = $result['structuredContent']['confirmation'];
+            $this->assertSame('11111111-2222-4333-8444-555555555555', $block['key']);
+            $this->assertSame('2030-01-01T00:00:00+00:00', $block['expiresAt']);
+            $this->assertStringContainsString('confirm_action', $block['howTo']);
+            $this->assertStringContainsString($block['key'], $block['howTo']);
+            $this->assertSame(2, $result['structuredContent']['changed']);
+            $this->assertStringContainsString($block['key'], $result['content'][0]['text']);
+        }
+    }
+
+    public function testDryRunFalseResultIsUnchanged(): void
+    {
+        $result = $this->callWith($this->createWriteTool($this->okResult()), $this->serviceExpecting(0), ['name' => 'x', 'dryRun' => false]);
+
+        $this->assertSame($this->okResult(), $result['result']);
+    }
+
+    public function testErrorResultIsUnchanged(): void
+    {
+        $error = ['isError' => true, 'structuredContent' => ['changed' => 2], 'content' => [['type' => 'text', 'text' => 'boom']]];
+
+        $result = $this->callWith($this->createWriteTool($error), $this->serviceExpecting(0), ['name' => 'x', 'dryRun' => true]);
+
+        $this->assertSame($error, $result['result']);
+    }
+
+    public function testReadOnlyToolAndToolWithoutDryRunAreUnchanged(): void
+    {
+        $readOnly = $this->callWith($this->createWriteTool($this->okResult(), true), $this->serviceExpecting(0), ['name' => 'x', 'dryRun' => true]);
+        $noDryRun = $this->callWith($this->createWriteTool($this->okResult(), false, false), $this->serviceExpecting(0), ['name' => 'x']);
+
+        $this->assertSame($this->okResult(), $readOnly['result']);
+        $this->assertSame($this->okResult(), $noDryRun['result']);
+    }
+
+    public function testNullServiceAddsNoConfirmationBlock(): void
+    {
+        $result = $this->callWith($this->createWriteTool($this->okResult()), null, ['name' => 'x', 'dryRun' => true]);
+
+        $this->assertSame($this->okResult(), $result['result']);
     }
 }
