@@ -27,6 +27,7 @@ A write tool (access_*, settings_apply, custom_objects_*) answered a dryRun with
 After `applied`, use the verify step of the recipe that called this one.
 
 ## On error
-- Unknown, expired or foreign key (same error for all): run the write tool again with dryRun and start from step 1.
+- `confirm_action` fails while saving (a real-save error, e.g. an invalid value): nothing was saved and the key is restored (still valid). Show the error message to the user, fix the cause (arguments, data), then run the write tool again with dryRun for a new report and key and start from step 1.
+- Unknown, expired or foreign key (same error for all): the key is gone; run the write tool again with dryRun and start from step 1.
 - The user answers without a key or with an unclear word: ask again; do not guess.
 - Calling the write tool directly with `"dryRun": false` still saves, without a key. Do it only when the user explicitly asks to skip the confirmation.
