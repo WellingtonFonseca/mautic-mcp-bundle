@@ -21,7 +21,7 @@ class SettingsPrefixesGetTool extends AbstractSettingsTool
 
     public function description(): string
     {
-        return 'Read the registered prefixes of campaigns and/or segments (settings campaign_prefixes / segment_prefixes of the Patches plugin), in typed order. Per kind: "prefixes", "usage" (prefix => how many campaigns/segments use it) and "unregisteredInUse" (prefixes still used by items but removed from the list). Optional "kind" campaign|segment; omitted = both (GET /api/settings/prefixes). Read-only: changes nothing. Admin only. Fails when the Patches plugin is not installed.';
+        return 'Read the registered prefixes of BOTH campaigns and segments (Configuration > Campaigns / Segments). Shortcuts with one kind fixed: campaigns_prefixes_get and segments_prefixes_get (same data). Source: (settings campaign_prefixes / segment_prefixes of the Patches plugin), in typed order. Per kind: "prefixes", "usage" (prefix => how many campaigns/segments use it) and "unregisteredInUse" (prefixes still used by items but removed from the list). Optional "kind" campaign|segment; omitted = both (GET /api/settings/prefixes). Read-only: changes nothing. Admin only. Fails when the Patches plugin is not installed.';
     }
 
     public function inputSchema(): array
