@@ -3,6 +3,7 @@
 Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD" e uma linha "- " por mudança (a tela do plugin lê este arquivo).
 
 ## 2026-12-02
+<!-- v0.26.0 -->
 - Novas ferramentas MCP só leitura, só para administrador: campaigns_prefixes_get (prefixos de campanhas) e segments_prefixes_get (prefixos de segmentos). Mesmos dados de settings_prefixes_get com o tipo fixo, para a IA encontrar os prefixos de cada um sem argumentos
 
 ## 2026-12-01
