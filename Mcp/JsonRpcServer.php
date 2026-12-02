@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace MauticPlugin\MauticMcpBundle\Mcp;
 
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\AnnotatedToolInterface;
+use MauticPlugin\MauticMcpBundle\Mcp\Tool\ToolInterface;
+use MauticPlugin\MauticMcpBundle\Service\Confirmation\ConfirmationService;
 
 class JsonRpcServer
 {
     private const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
     private const DEFAULT_VERSION    = '2025-06-18';
 
-    public function __construct(private ToolRegistry $registry, private PromptRegistry $prompts, private string $version)
+    public function __construct(private ToolRegistry $registry, private PromptRegistry $prompts, private ConfirmationService $confirmations, private string $version)
     {
     }
 
@@ -124,10 +126,42 @@ class JsonRpcServer
         }
 
         try {
-            return $this->result($id, $tool->call($args));
+            return $this->result($id, $this->withConfirmation($tool, $args, $tool->call($args)));
         } catch (\Throwable) {
             return $this->result($id, ['isError' => true, 'content' => [['type' => 'text', 'text' => 'Internal error while running the tool.']]]);
         }
+    }
+
+    /**
+     * A write tool (not read-only, has a "dryRun" argument) that simulated successfully gets a "confirmation" block (key, expiresAt, howTo) in its
+     * result: confirm_action with that key applies the simulation. dryRun=false and errors are returned unchanged.
+     *
+     * @param array<string, mixed> $args
+     * @param array<string, mixed> $result
+     *
+     * @return array<string, mixed>
+     */
+    private function withConfirmation(ToolInterface $tool, array $args, array $result): array
+    {
+        $report = $result['structuredContent'] ?? null;
+        if (!$this->isWriteTool($tool) || false === ($args['dryRun'] ?? true) || !empty($result['isError']) || !is_array($report)) {
+            return $result;
+        }
+        unset($args['dryRun']);
+        $issued                = $this->confirmations->issue($tool->name(), $args, $report, ConfirmationService::CHANNEL_MCP);
+        $report['confirmation'] = $issued + ['howTo' => 'Call confirm_action with {"key":"'.$issued['key'].'","decision":"sim"} to apply this simulation, or "não" to discard it.'];
+
+        $result['structuredContent'] = $report;
+        $result['content']           = [['type' => 'text', 'text' => json_encode($report, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_PARTIAL_OUTPUT_ON_ERROR)]];
+
+        return $result;
+    }
+
+    private function isWriteTool(ToolInterface $tool): bool
+    {
+        return $tool instanceof AnnotatedToolInterface
+            && false === ($tool->annotations()['readOnlyHint'] ?? true)
+            && isset($tool->inputSchema()['properties']['dryRun']);
     }
 
     /**

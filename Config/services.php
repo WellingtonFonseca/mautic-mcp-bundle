@@ -15,6 +15,7 @@ use MauticPlugin\MauticMcpBundle\Service\Segment\SegmentRebuildLauncher;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\service_closure;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
 return function (ContainerConfigurator $configurator): void {
@@ -48,6 +49,9 @@ return function (ContainerConfigurator $configurator): void {
         ->arg('$encryption', service('mautic.helper.encryption'))
         ->arg('$accessTokens', service('fos_oauth_server.access_token_manager'))
         ->arg('$tablePrefix', '%mautic.db_table_prefix%');
+
+    // confirm_action runs the other tools: it takes the registry as a closure (the registry holds it).
+    $services->set(\MauticPlugin\MauticMcpBundle\Mcp\Tool\ConfirmActionTool::class)->arg('$registry', service_closure(ToolRegistry::class));
 
     $services->set(Pkce::class)->arg('$cache', service('mautic.helper.cache_storage'));
     $services->set(ClientRegistrar::class)->arg('$cache', service('mautic.helper.cache_storage'));
