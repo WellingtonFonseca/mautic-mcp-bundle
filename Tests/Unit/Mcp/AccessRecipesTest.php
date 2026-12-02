@@ -50,7 +50,9 @@ class AccessRecipesTest extends TestCase
     public function testCloneRecipesDryRunBeforeApplyAndOnlyCallKnownTools(): void
     {
         $roles = (new MarkdownPrompt(self::DIR.'/access-clone-roles.md'))->text();
-        $this->assertLessThan(strpos($roles, '"dryRun": false'), strpos($roles, '"dryRun": true'), 'dry run must come before the real apply');
+        $this->assertNotFalse(strpos($roles, '"dryRun": true'));
+        $this->assertSame(1, substr_count($roles, '"dryRun": false'), 'only the "never re-call" warning may mention dryRun false');
+        $this->assertLessThan(strpos($roles, 'confirm_action'), strpos($roles, '"dryRun": true'), 'dry run must come before the confirmed apply');
 
         $known = ['access_permissions_catalog', 'access_roles_export', 'access_diff', 'access_roles_apply_all', 'access_roles_list', 'access_role_get', 'access_role_get_definition', 'access_role_apply_definition', 'access_role_update', 'access_users_export', 'access_users_apply', 'access_users_list', 'access_user_delete', 'access_user_check_permission'];
         foreach (array_keys(self::recipes()) as $name) {
