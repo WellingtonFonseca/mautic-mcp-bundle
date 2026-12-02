@@ -14,6 +14,8 @@ use MauticPlugin\MauticMcpBundle\Mcp\JsonRpcServer;
 use MauticPlugin\MauticMcpBundle\Mcp\PromptRegistry;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Settings\SettingsContactColumnsGetTool;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Settings\SettingsExportTool;
+use MauticPlugin\MauticMcpBundle\Mcp\Tool\Settings\CampaignsPrefixesGetTool;
+use MauticPlugin\MauticMcpBundle\Mcp\Tool\Settings\SegmentsPrefixesGetTool;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Settings\SettingsPrefixesGetTool;
 use MauticPlugin\MauticMcpBundle\Mcp\ToolRegistry;
 use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsCatalog;
@@ -48,6 +50,8 @@ class SettingsToolsJsonRpcTest extends TestCase
         return new JsonRpcServer(new ToolRegistry([
             new SettingsContactColumnsGetTool($helper, $reader),
             new SettingsPrefixesGetTool($helper, $reader),
+            new CampaignsPrefixesGetTool($helper, $reader),
+            new SegmentsPrefixesGetTool($helper, $reader),
             new SettingsExportTool($helper, $reader),
         ]), new PromptRegistry([]), '1.0.0');
     }
@@ -62,11 +66,11 @@ class SettingsToolsJsonRpcTest extends TestCase
         return $this->rpc($s, 'tools/call', ['name' => $tool, 'arguments' => $args]);
     }
 
-    public function testToolsListShowsTheThreeToolsWithStrictSchemaAndReadOnlyHint(): void
+    public function testToolsListShowsTheFiveToolsWithStrictSchemaAndReadOnlyHint(): void
     {
         $tools = array_column($this->rpc($this->server(), 'tools/list')['tools'], null, 'name');
 
-        $this->assertSame(['settings_contact_columns_get', 'settings_export', 'settings_prefixes_get'], $this->sorted(array_keys($tools)));
+        $this->assertSame(['campaigns_prefixes_get', 'segments_prefixes_get', 'settings_contact_columns_get', 'settings_export', 'settings_prefixes_get'], $this->sorted(array_keys($tools)));
         foreach ($tools as $name => $t) {
             $schema = $t['inputSchema'];
             $this->assertSame('object', $schema['type'], $name);
@@ -105,6 +109,11 @@ class SettingsToolsJsonRpcTest extends TestCase
     public function testToolsCallFailurePathsComeBackAsIsError(): void
     {
         $s = $this->server();
+
+        foreach (['campaigns_prefixes_get', 'segments_prefixes_get'] as $short) {
+            $this->assertTrue($this->call($s, $short, ['kind' => 'segment'])['isError'], $short);
+            $this->assertSame($this->call($s, 'settings_prefixes_get', ['kind' => explode('s_', $short)[0]]), $this->call($s, $short, []), $short);
+        }
 
         $kind = $this->call($s, 'settings_prefixes_get', ['kind' => 'bad']);
         $this->assertTrue($kind['isError']);

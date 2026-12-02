@@ -10,6 +10,8 @@ use Mautic\CoreBundle\Helper\CoreParametersHelper;
 use Mautic\CoreBundle\Helper\UserHelper;
 use Mautic\LeadBundle\Services\ContactColumnsDictionary;
 use Mautic\UserBundle\Entity\User;
+use MauticPlugin\MauticMcpBundle\Mcp\Tool\Settings\CampaignsPrefixesGetTool;
+use MauticPlugin\MauticMcpBundle\Mcp\Tool\Settings\SegmentsPrefixesGetTool;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Settings\SettingsContactColumnsGetTool;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Settings\SettingsExportTool;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Settings\SettingsPrefixesGetTool;
@@ -105,6 +107,34 @@ class SettingsToolsTest extends TestCase
             } else {
                 $this->assertTrue($r['isError'], $kind);
                 $this->assertStringContainsString('Patches plugin', $this->text($r));
+            }
+        }
+    }
+
+    public function testPrefixShortcutsReturnTheSameBlockAsSettingsPrefixesGetWithKindFixed(): void
+    {
+        $base = new SettingsPrefixesGetTool($this->helper(true), $this->reader());
+        foreach ([['campaigns_prefixes_get', new CampaignsPrefixesGetTool($this->helper(true), $this->reader()), 'campaign'], ['segments_prefixes_get', new SegmentsPrefixesGetTool($this->helper(true), $this->reader()), 'segment']] as [$name, $tool, $kind]) {
+            $this->assertSame($name, $tool->name());
+            $this->assertTrue($tool->annotations()['readOnlyHint'], $name);
+            $this->assertFalse($tool->inputSchema()['additionalProperties'], $name);
+            $this->assertSame([], (array) $tool->inputSchema()['properties'], $name);
+            $this->assertSame($base->call(['kind' => $kind]), $tool->call([]), $name);
+        }
+    }
+
+    public function testPrefixShortcutsRefuseNonAdminAndAnyArgumentIncludingKind(): void
+    {
+        foreach ([CampaignsPrefixesGetTool::class, SegmentsPrefixesGetTool::class] as $class) {
+            $denied = (new $class($this->helper(false), $this->reader()))->call([]);
+            $this->assertTrue($denied['isError'], $class);
+            $this->assertSame('Only an admin can read the settings.', $this->text($denied));
+            $this->assertArrayNotHasKey('structuredContent', $denied);
+
+            foreach ([['bogus' => 1], ['kind' => 'segment'], ['kind' => 'campaign']] as $args) {
+                $bad = (new $class($this->helper(true), $this->reader()))->call($args);
+                $this->assertTrue($bad['isError'], $class.' '.json_encode($args));
+                $this->assertStringNotContainsString('Patches plugin', $this->text($bad));
             }
         }
     }
