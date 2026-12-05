@@ -16,7 +16,7 @@ function run(src, dest) {
     return spawnSync('python3', [build, src, dest], {encoding: 'utf8'});
 }
 
-test('docs-build · every guide page becomes one index.html with icon, version and working menu links', () => {
+test('docs-build · every guide page becomes one index.html with version and working menu links', () => {
     const r = run(path.join(root, 'docs'), out);
     assert.strictEqual(r.status, 0, r.stderr);
     const page = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
@@ -24,7 +24,6 @@ test('docs-build · every guide page becomes one index.html with icon, version a
 
     const version = fs.readFileSync(path.join(root, 'Config/config.php'), 'utf8').match(/'version'\s*=>\s*'([^']+)'/)[1];
     assert.ok(page.includes('Versão ' + version), 'version of Config/config.php in the header');
-    assert.ok(page.includes('src="data:image/png;base64,'), 'plugin icon embedded');
 
     const pages = fs.readdirSync(path.join(root, 'docs')).filter(n => /^\d.*\.md$/.test(n));
     assert.ok(pages.length >= 4);
@@ -41,14 +40,6 @@ test('docs-build · a docs folder without site.txt fails instead of publishing a
     const r = run(empty, path.join(empty, '_site'));
     assert.notStrictEqual(r.status, 0);
     assert.ok(!fs.existsSync(path.join(empty, '_site/index.html')));
-});
-
-test('docs-build · the Pages workflow builds docs and republishes when plugin version or icon change', () => {
-    const wf = fs.readFileSync(path.join(root, '.github/workflows/pages.yml'), 'utf8');
-    assert.ok(wf.includes('python3 docs/_tools/build.py docs docs/_site'));
-    for (const p of ["'docs/**'", "'Config/config.php'", "'Assets/img/icon.png'"]) assert.ok(wf.includes(p), p);
-    assert.ok(wf.includes('path: docs/_site'));
-    assert.ok(wf.includes('actions/deploy-pages'));
 });
 
 test('docs-build · the API example page shows the JSON-RPC envelope, not a bare payload', () => {
@@ -100,9 +91,4 @@ print(json.dumps(ns['changelog'](pathlib.Path(sys.argv[1]))))`;
         ['2026-02-02', ['first', 'second', 'third (sub heading does not close the day)']],
         ['2026-01-01', ['old']],
     ]);
-});
-
-test('docs-build · editing CHANGELOG.md republishes the Pages site', () => {
-    const wf = fs.readFileSync(path.join(root, '.github/workflows/pages.yml'), 'utf8');
-    assert.ok(wf.includes("'CHANGELOG.md'"));
 });

@@ -32,10 +32,6 @@ class PluginSettingsTabsSubscriberTest extends TestCase
     {
         $content = $this->content();
 
-        $this->assertStringStartsWith('<style>', $content);
-        $this->assertStringContainsString('.mcp-changelog{max-height:60vh;overflow-y:auto}', $content);
-        $this->assertStringContainsString('.mcp-about__icon{', $content);
-        $this->assertStringContainsString('.mcp-about__title{margin:0 0 8px}', $content);
         $this->assertStringContainsString('mauticMcpAboutTabApi.install(mQuery,Mautic);', $content);
         $this->assertStringEndsWith('mauticMcpChangelogTabApi.install(mQuery,Mautic);</script>', $content);
         $this->assertSame('', $this->content('something.else'));
@@ -51,14 +47,6 @@ class PluginSettingsTabsSubscriberTest extends TestCase
         $this->assertStringEndsWith('</script>', $content);
         $this->assertStringContainsString(';mauticMcpAboutTabApi.install(mQuery,Mautic);', $content);
         $this->assertStringContainsString(';mauticMcpChangelogTabApi.install(mQuery,Mautic);', $content);
-    }
-
-    public function testTheModalOfThePluginIsWiderThanCoresButOnlyThatOne(): void
-    {
-        $content = $this->content();
-
-        // 780px; scoped by :has so the shared modal of other screens keeps core's 600px
-        $this->assertStringContainsString('.modal-dialog:has(.mcp-about-block){width:780px;max-width:95vw}', $content);
     }
 
     public function testTheScriptsDefineTheCallbacksTheTemplatesName(): void

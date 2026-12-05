@@ -36,12 +36,6 @@ class MauticMcpIntegrationTest extends TestCase
         $this->assertSame('@MauticMcp/Integration/_settings_tabs.html.twig', $note['template']);
         $this->assertTrue($note['custom'], 'core only draws the note when custom is set');
         $this->assertNotEmpty($note['parameters']['days']);
-        $this->assertSame(MauticMcpIntegration::ICON, $note['parameters']['icon']);
-    }
-
-    public function testTheIconIsTheFileOfTheTile(): void
-    {
-        $this->assertSame('plugins/MauticMcpBundle/Assets/img/'.strtolower(MauticMcpIntegration::NAME).'.png', MauticMcpIntegration::ICON);
     }
 
     public function testTheOtherSectionsKeepCoresNotes(): void

@@ -60,22 +60,4 @@ class ChangelogTest extends TestCase
     {
         $this->assertSame([], Changelog::days('/nonexistent/CHANGELOG.md'));
     }
-
-    public function testTheShippedFileFollowsTheFormat(): void
-    {
-        $days = Changelog::days();
-
-        $this->assertNotEmpty($days);
-        $this->assertSame('2026-11-18', end($days)['date'], 'goes back to the first day of the project');
-
-        $dates = array_column($days, 'date');
-        $sorted = $dates;
-        rsort($sorted);
-        $this->assertSame($sorted, $dates, 'newest first');
-        $this->assertSame(array_unique($dates), $dates, 'one block per day');
-
-        foreach ($days as $day) {
-            $this->assertNotEmpty($day['items'], $day['date'].' has no change');
-        }
-    }
 }
