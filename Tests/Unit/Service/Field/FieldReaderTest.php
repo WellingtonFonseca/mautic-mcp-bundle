@@ -11,6 +11,8 @@ use Mautic\LeadBundle\Model\FieldModel;
 use MauticPlugin\MauticMcpBundle\Exception\FieldQueryException;
 use MauticPlugin\MauticMcpBundle\Service\Field\FieldReader;
 use PHPUnit\Framework\Attributes\Group;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionStore;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionPending;
 use PHPUnit\Framework\TestCase;
 
 #[Group('area:mcp')]
@@ -56,7 +58,7 @@ class FieldReaderTest extends TestCase
         $security = $this->createMock(CorePermissions::class);
         $security->method('isGranted')->with('lead:fields:view')->willReturn($granted);
 
-        return new FieldReader($model, $security);
+        return new FieldReader($model, $security, $this->createMock(FieldDescriptionStore::class));
     }
 
     public function testWithoutPermissionNothingIsLookedUp(): void
@@ -65,7 +67,7 @@ class FieldReaderTest extends TestCase
         $model->expects($this->never())->method('getRepository');
         $security = $this->createMock(CorePermissions::class);
         $security->method('isGranted')->willReturn(false);
-        $reader = new FieldReader($model, $security);
+        $reader = new FieldReader($model, $security, $this->createMock(FieldDescriptionStore::class));
 
         foreach ([fn () => $reader->list(['object' => 'contact']), fn () => $reader->get(['object' => 'contact', 'alias' => 'x'])] as $call) {
             try {

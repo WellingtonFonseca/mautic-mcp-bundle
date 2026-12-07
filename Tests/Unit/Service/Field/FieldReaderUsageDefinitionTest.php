@@ -12,6 +12,8 @@ use Mautic\LeadBundle\Model\FieldModel;
 use MauticPlugin\MauticMcpBundle\Exception\FieldQueryException;
 use MauticPlugin\MauticMcpBundle\Service\Field\FieldReader;
 use PHPUnit\Framework\Attributes\Group;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionStore;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionPending;
 use PHPUnit\Framework\TestCase;
 
 #[Group('area:mcp')]
@@ -64,7 +66,7 @@ class FieldReaderUsageDefinitionTest extends TestCase
         $security = $this->createMock(CorePermissions::class);
         $security->method('isGranted')->willReturnCallback(static fn (string $p): bool => in_array($p, $granted, true));
 
-        return new FieldReader($model, $security);
+        return new FieldReader($model, $security, $this->createMock(FieldDescriptionStore::class));
     }
 
     public function testUsageListsSegmentsThatUseTheField(): void
@@ -106,7 +108,7 @@ class FieldReaderUsageDefinitionTest extends TestCase
         $model->expects($this->never())->method('getFieldSegments');
         $security = $this->createMock(CorePermissions::class);
         $security->method('isGranted')->willReturn(false);
-        $reader = new FieldReader($model, $security);
+        $reader = new FieldReader($model, $security, $this->createMock(FieldDescriptionStore::class));
 
         foreach ([fn () => $reader->usage(['object' => 'contact', 'alias' => 'city']), fn () => $reader->definition(['object' => 'contact'])] as $call) {
             try {

@@ -17,6 +17,8 @@ use MauticPlugin\MauticMcpBundle\Exception\FieldQueryException;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Field\FieldsDeleteTool;
 use MauticPlugin\MauticMcpBundle\Service\Field\FieldEditor;
 use PHPUnit\Framework\Attributes\Group;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionStore;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionPending;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -48,7 +50,7 @@ class FieldEditorDeleteTest extends TestCase
         $em->method('getConnection')->willReturn($this->conn);
         $em->method('getClassMetadata')->willReturn($meta);
 
-        return new FieldEditor($this->model, $security, $this->createMock(ValidatorInterface::class), $this->createMock(AuditLogModel::class), $em);
+        return new FieldEditor($this->model, $security, $this->createMock(ValidatorInterface::class), $this->createMock(AuditLogModel::class), $em, $this->createMock(FieldDescriptionStore::class), new FieldDescriptionPending());
     }
 
     private function field(string $alias = 'fieldeditordelete_f'): LeadField

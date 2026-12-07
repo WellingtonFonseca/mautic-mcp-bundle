@@ -15,6 +15,8 @@ use Mautic\LeadBundle\Model\FieldModel;
 use MauticPlugin\MauticMcpBundle\Exception\FieldQueryException;
 use MauticPlugin\MauticMcpBundle\Service\Field\FieldEditor;
 use PHPUnit\Framework\Attributes\Group;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionStore;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionPending;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -29,6 +31,9 @@ class FieldEditorTest extends TestCase
     private $em;
     /** @var Connection&\PHPUnit\Framework\MockObject\MockObject */
     private $conn;
+    /** Stored description every field has unless a test sets another (null/'' = none stored). */
+    private ?string $stored = 'Stored meaning';
+    private FieldDescriptionPending $pending;
 
     /**
      * @param LeadField[] $existing
@@ -59,7 +64,11 @@ class FieldEditorTest extends TestCase
         $this->em->method('getConnection')->willReturn($this->conn);
         $this->em->method('getClassMetadata')->willReturn($meta);
 
-        return new FieldEditor($this->model, $security, $validator, $this->createMock(AuditLogModel::class), $this->em);
+        $descriptions = $this->createMock(FieldDescriptionStore::class);
+        $descriptions->method('get')->willReturnCallback(fn (): ?string => $this->stored);
+        $this->pending = new FieldDescriptionPending();
+
+        return new FieldEditor($this->model, $security, $validator, $this->createMock(AuditLogModel::class), $this->em, $descriptions, $this->pending);
     }
 
     private function field(string $alias, string $type, int $order = 0, int $id = 0, array $props = []): LeadField
@@ -151,6 +160,64 @@ class FieldEditorTest extends TestCase
 
         $r = $editor->edit(['object' => 'contact', 'alias' => 'fieldeditor_lbl', 'changes' => ['required' => true]], true);
         $this->assertSame(12, $r['affectedRows']);
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function badDescriptions(): array
+    {
+        return ['whitespace only' => ['   '], 'empty' => [''], 'over 1000 chars' => [str_repeat('a', 1001)], 'not a string' => [42]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('badDescriptions')]
+    public function testInvalidDescriptionIsRefusedAndStoredOneKept(mixed $bad): void
+    {
+        $f      = $this->field('fieldeditor_desc', 'text', 1, 1);
+        $editor = $this->editor([$f]);
+        $this->model->expects($this->never())->method('saveEntity');
+
+        try {
+            $editor->edit(['object' => 'contact', 'alias' => 'fieldeditor_desc', 'changes' => ['description' => $bad]], false);
+            $this->fail('an invalid description must be refused');
+        } catch (FieldQueryException $e) {
+            $this->assertSame(422, $e->getStatus());
+        }
+        $this->assertNull($this->pending->take($f));
+    }
+
+    public function testEditWithoutDescriptionKeyAndNoneStoredIsRefused(): void
+    {
+        $this->stored = null;
+        $f            = $this->field('fieldeditor_desc', 'text', 1, 1);
+        $editor       = $this->editor([$f]);
+        $this->model->expects($this->never())->method('saveEntity');
+
+        try {
+            $editor->edit(['object' => 'contact', 'alias' => 'fieldeditor_desc', 'changes' => ['label' => 'New label']], false);
+            $this->fail('no stored description and none sent must be refused');
+        } catch (FieldQueryException $e) {
+            $this->assertSame(422, $e->getStatus());
+        }
+    }
+
+    public function testEditWithoutDescriptionKeyKeepsTheStoredOne(): void
+    {
+        $f      = $this->field('fieldeditor_desc', 'text', 1, 1);
+        $editor = $this->editor([$f]);
+
+        $editor->edit(['object' => 'contact', 'alias' => 'fieldeditor_desc', 'changes' => ['label' => 'New label']], false);
+
+        $this->assertSame('New label', $f->getLabel());
+        $this->assertNull($this->pending->take($f), 'nothing is staged, so the stored description stays');
+    }
+
+    public function testValidDescriptionIsTrimmedAndStaged(): void
+    {
+        $f      = $this->field('fieldeditor_desc', 'text', 1, 1);
+        $editor = $this->editor([$f]);
+
+        $editor->edit(['object' => 'contact', 'alias' => 'fieldeditor_desc', 'changes' => ['description' => '  Customer tier  ']], false);
+
+        $this->assertSame('Customer tier', $this->pending->take($f));
     }
 
     public function testReorderRefusesFieldsSharingAnOrderSlot(): void

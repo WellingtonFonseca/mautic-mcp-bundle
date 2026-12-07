@@ -15,6 +15,8 @@ use MauticPlugin\MauticMcpBundle\Mcp\Tool\Field\FieldsApplyDefinitionTool;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Field\FieldsCreateTool;
 use MauticPlugin\MauticMcpBundle\Service\Field\FieldWriter;
 use PHPUnit\Framework\Attributes\Group;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionStore;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionPending;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -59,7 +61,7 @@ class FieldWriterTest extends TestCase
         $this->em    = $this->createMock(EntityManagerInterface::class);
         $this->em->method('isOpen')->willReturn($emOpen);
 
-        return new FieldWriter($this->model, $security, $validator, $translator, $this->audit, $this->em);
+        return new FieldWriter($this->model, $security, $validator, $translator, $this->audit, $this->em, new FieldDescriptionPending());
     }
 
     private function existing(string $alias, string $type, string $object = 'lead'): LeadField
@@ -79,7 +81,7 @@ class FieldWriterTest extends TestCase
      */
     private function args(array $aliases, string $object = 'contact'): array
     {
-        return ['object' => $object, 'definition' => ['fields' => array_map(static fn (string $a) => ['alias' => $a, 'label' => 'L '.$a, 'type' => 'text'], $aliases)]];
+        return ['object' => $object, 'definition' => ['fields' => array_map(static fn (string $a) => ['alias' => $a, 'label' => 'L '.$a, 'type' => 'text', 'description' => 'What '.$a.' means'], $aliases)]];
     }
 
     public function testDryRunReportsCreatedAndSavesNothing(): void
@@ -104,6 +106,30 @@ class FieldWriterTest extends TestCase
 
         $this->assertSame(['wr_new'], array_column($r['created'], 'alias'));
         $this->assertSame([], $r['notApplied']);
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function badDescriptions(): array
+    {
+        return ['missing' => [null], 'whitespace only' => ['   '], 'over 1000 chars' => [str_repeat('a', 1001)]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('badDescriptions')]
+    public function testCreateWithoutAValidDescriptionIsNotApplied(mixed $bad): void
+    {
+        $writer = $this->writer();
+        $this->model->expects($this->never())->method('saveEntity');
+        $args = $this->args(['wr_new']);
+        if (null === $bad) {
+            unset($args['definition']['fields'][0]['description']);
+        } else {
+            $args['definition']['fields'][0]['description'] = $bad;
+        }
+
+        $r = $writer->apply($args, false);
+
+        $this->assertSame([], $r['created']);
+        $this->assertStringContainsString('description', json_encode($r));
     }
 
     public function testExistingAliasIsNeverChangedAndCollisionsAreRefused(): void
@@ -165,9 +191,9 @@ class FieldWriterTest extends TestCase
         $writer = $this->writer();
         $this->model->expects($this->never())->method('saveEntity');
 
-        $create = (new FieldsCreateTool($writer))->call(['object' => 'contact', 'alias' => 'wr_one', 'label' => 'One', 'type' => 'text']);
+        $create = (new FieldsCreateTool($writer))->call(['object' => 'contact', 'alias' => 'wr_one', 'label' => 'One', 'type' => 'text', 'description' => 'One means one']);
         $apply  = (new FieldsApplyDefinitionTool($writer))->call($this->args(['wr_two']));
-        $bad    = (new FieldsCreateTool($writer))->call(['object' => 'contact', 'alias' => 'wr_one', 'label' => 'One', 'type' => 'text', 'dryRun' => 'no']);
+        $bad    = (new FieldsCreateTool($writer))->call(['object' => 'contact', 'alias' => 'wr_one', 'label' => 'One', 'type' => 'text', 'description' => 'One means one', 'dryRun' => 'no']);
 
         $this->assertTrue($create['structuredContent']['dryRun']);
         $this->assertSame('wr_one', $create['structuredContent']['created'][0]['alias']);
