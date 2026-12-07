@@ -101,6 +101,9 @@ class RestConfirmationRunner
         if (null === $tool) {
             throw new ConfirmationException('The tool of this key is not available (is the plugin enabled?).', 409);
         }
+        if ('fields_delete' === $name && isset($args['alias'])) {
+            $args['confirmAlias'] = $args['alias']; // the reviewed dry run, confirmed by key, is the confirmation fields_delete asks for
+        }
         $result = $tool->call($args + ['dryRun' => $dryRun]);
         if (!empty($result['isError']) || !is_array($result['structuredContent'] ?? null)) {
             throw new ConfirmationException((string) ($result['content'][0]['text'] ?? 'The tool refused the call.'), 409);
