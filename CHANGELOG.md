@@ -11,6 +11,7 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 <!-- v0.35.0 -->
 <!-- v0.36.0 -->
 <!-- v0.37.0 -->
+<!-- v0.38.0 -->
 - Ferramenta MCP fields_apply_definition e rota REST de aplicar definição: a descrição da definição é copiada para um campo que já existe só se ele estiver sem descrição; se já tem outra, ela é mantida e o campo vai para descriptionKept. Descrição acima de 1000 caracteres em campo existente é recusada (vai para invalid, nada é gravado).
 - fields_apply_definition: campo novo sem descrição recusa a aplicação INTEIRA (nada é criado) e lista os campos em missingDescription, a menos que o mapa descriptions {alias: texto} cubra todos. fields_get_definition passa a exportar a descrição de cada campo.
 - Nova ferramenta MCP fields_set_description e rota REST PATCH /api/mcp/fields/{object}/{alias}/description (object: contact ou company; vale também para campos fixos): define ou substitui a descrição de UM campo (1 a 1000 caracteres). dryRun true por padrão, mostra from/to e devolve confirmation para confirm_action. Exige lead:fields:full.
