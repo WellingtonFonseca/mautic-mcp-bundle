@@ -10,6 +10,7 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 <!-- v0.34.0 -->
 <!-- v0.35.0 -->
 <!-- v0.36.0 -->
+<!-- v0.37.0 -->
 - Tela de edição de campos de contato e empresa (inclusive campos fixos): novo campo Descrição, obrigatório, até 1000 caracteres. Explica o significado do campo para a IA.
 - API REST de campos (/api/fields/contato ou empresa): GET devolve a chave description; POST e PATCH/PUT recusam descrição vazia ou acima de 1000 caracteres com erro 422. PATCH/PUT sem a chave mantém a descrição gravada; sem nenhuma gravada, dá 422.
 - Ferramentas MCP de campos: fields_create e fields_apply_definition exigem description; fields_edit aceita description (obrigatória se o campo ainda não tem); fields_list e fields_get devolvem a descrição.
