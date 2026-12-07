@@ -7,7 +7,7 @@ grupo: Campos
 menu: Criar um campo
 ---
 
-Cria um campo (`alias`, `label`, `type` e opcionais `group`, `isPublished`, `isRequired`, `isVisible`, `isListable`, `isUniqueIdentifier`, `defaultValue`, `properties`). `object` é `contact` ou `company`. Mesmo relatório e mesmas regras de `.../definition/apply`; campo desconhecido no corpo dá 400. `dryRun` é true por padrão e devolve `confirmation`.
+Cria um campo (`alias`, `label`, `type`, `description` (obrigatória, até 1000 caracteres) e opcionais `group`, `isPublished`, `isRequired`, `isVisible`, `isListable`, `isUniqueIdentifier`, `defaultValue`, `properties`). `object` é `contact` ou `company`. Mesmo relatório e mesmas regras de `.../definition/apply`; campo desconhecido no corpo dá 400. `dryRun` é true por padrão e devolve `confirmation`.
 
 :::meta
 **Login:** OAuth2 · permissão de editar campos (lead:fields:full)
@@ -21,7 +21,7 @@ Cria um campo (`alias`, `label`, `type` e opcionais `group`, `isPublished`, `isR
 curl -X POST "https://SEU-MAUTIC/api/mcp/fields/contact/create" \
   -H "Authorization: Bearer SEU_TOKEN_OAUTH" \
   -H "Content-Type: application/json" \
-  -d '{"alias":"cidade","label":"Cidade","type":"text","dryRun":true}'
+  -d '{"alias":"cidade","label":"Cidade","type":"text","description":"Cidade de residência do contato","dryRun":true}'
 :::
 
 :::codigo Resposta | 200 OK

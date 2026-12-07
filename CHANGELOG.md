@@ -10,6 +10,9 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 <!-- v0.34.0 -->
 <!-- v0.35.0 -->
 <!-- v0.36.0 -->
+- Tela de edição de campos de contato e empresa (inclusive campos fixos): novo campo Descrição, obrigatório, até 1000 caracteres. Explica o significado do campo para a IA.
+- API REST de campos (/api/fields/contato ou empresa): GET devolve a chave description; POST e PATCH/PUT recusam descrição vazia ou acima de 1000 caracteres com erro 422. PATCH/PUT sem a chave mantém a descrição gravada; sem nenhuma gravada, dá 422.
+- Ferramentas MCP de campos: fields_create e fields_apply_definition exigem description; fields_edit aceita description (obrigatória se o campo ainda não tem); fields_list e fields_get devolvem a descrição.
 - Novas ferramentas MCP do glossário de IA: glossary_get (somente leitura; lê os significados dos campos, com filtros e paginação; exige ver campos) e glossary_build (reconstrói o glossário; dryRun é true por padrão e só informa as contagens, com dryRun false grava; exige gerenciar campos). fields_list e fields_get passam a avisar (glossaryHint) que o significado do campo está em glossary_get. Novas receitas glossary e segments-build
 - Glossário de IA (sem tela): novas rotas REST GET /api/mcp/glossary (lê os significados dos campos, com filtros e paginação; exige ver campos) e POST /api/mcp/glossary/build (reconstrói; exige gerenciar campos). Novo comando mautic:mcp:glossary:build, com --if-stale para construir só quando estiver desatualizado. A construção é manual. Requer a atualização do banco do plugin.
 - Novas ferramentas MCP somente leitura para campos personalizados: fields_list (lista os campos de contato ou empresa, com aviso de coluna ainda não criada), fields_get (um campo pelo alias, com opções e uso em segmento) e fields_types (tipos de campo). Exigem a permissão de ver campos
