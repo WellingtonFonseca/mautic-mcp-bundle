@@ -31,6 +31,8 @@ class RestConfirmationRunner
         'custom_objects_delete_object',
         'custom_objects_edit_definition',
         'custom_objects_delete_field',
+        'fields_apply_definition',
+        'fields_create',
     ];
 
     public function __construct(
