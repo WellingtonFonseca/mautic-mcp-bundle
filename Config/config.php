@@ -97,7 +97,7 @@ $mcpConfirmationRoutes = (static function (): array {
 return [
     'name'        => 'Mautic MCP',
     'description' => 'Prepares Mautic to receive AI agents through the MCP protocol, at /api/mcp, with OAuth2 login.',
-    'version'     => '0.31.0',
+    'version'     => '0.32.0',
     'author'      => 'Wellington Fonseca',
     'routes'      => [
         'api' => array_merge([
