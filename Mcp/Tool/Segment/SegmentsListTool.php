@@ -13,7 +13,7 @@ class SegmentsListTool extends AbstractSegmentTool
 
     public function description(): string
     {
-        return 'List the Mautic segments (id, name, alias, published, global, filterCount, contactCount), ordered by name. Optional "search" matches part of the name or alias; "publishedOnly" hides unpublished ones. contactCount is the cached count (as the segment list screen shows), it may lag until the segment is rebuilt. Read-only: changes nothing. Needs lead:lists:viewown or viewother (viewown: own and global segments only). Same data as GET /api/segments/list/overview.';
+        return 'List the Mautic segments (id, name, alias, published, global, filterCount, contactCount), ordered by name. Optional "search" matches part of the name or alias; "publishedOnly" hides unpublished ones. contactCount is the cached count (as the segment list screen shows), it may lag until the segment is rebuilt. Read-only: changes nothing. To understand what a filter field means, read glossary_get first. Needs lead:lists:viewown or viewother (viewown: own and global segments only). Same data as GET /api/segments/list/overview.';
     }
 
     public function inputSchema(): array

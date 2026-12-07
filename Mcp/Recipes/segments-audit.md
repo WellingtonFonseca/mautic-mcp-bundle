@@ -17,7 +17,8 @@ Clean-up question: "which segments are empty or unused?", "can I delete segment 
 3. For each candidate: `segment_usage` `{"id": <id>}`. Empty `campaigns`, `segments` and `emails` means nothing uses it; `canDelete` false means other segments filter on it.
 4. For each candidate: `segment_stats` `{"id": <id>}` (default last 30 days): `lastBuilt` null = never built; `days` with no `added` or `removed` = no movement in the period. Use `dateFrom` for a longer period (max 366 days).
 5. To show who is in a small segment: `segment_contacts` `{"id": <id>, "limit": 20}`.
-6. Report in groups: empty and unused (candidates to delete), empty but used (check the filters with `segment_get`), never built, unpublished. For each: id, name, why.
+6. To explain what a filter field means in a report, read `glossary_get` (recipe `glossary`); never guess a field's meaning.
+7. Report in groups: empty and unused (candidates to delete), empty but used (check the filters with `segment_get`), never built, unpublished. For each: id, name, why.
 
 ## Verify
 - Each segment reported as "unused" had empty `campaigns`, `segments` and `emails` in step 3.

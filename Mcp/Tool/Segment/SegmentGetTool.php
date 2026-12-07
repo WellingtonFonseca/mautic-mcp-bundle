@@ -13,7 +13,7 @@ class SegmentGetTool extends AbstractSegmentTool
 
     public function description(): string
     {
-        return 'Get one segment: id, name, alias, description, published, global, lastBuilt, cached contactCount and its filters in compact form (glue, object, field, type, operator, value). Read-only: changes nothing. Needs lead:lists:viewown or viewother. Same segment data as core GET /api/segments/{id}, in the compact shape.';
+        return 'Get one segment: id, name, alias, description, published, global, lastBuilt, cached contactCount and its filters in compact form (glue, object, field, type, operator, value). Read-only: changes nothing. To understand what a filter field means, read glossary_get first. Needs lead:lists:viewown or viewother. Same segment data as core GET /api/segments/{id}, in the compact shape.';
     }
 
     public function inputSchema(): array
