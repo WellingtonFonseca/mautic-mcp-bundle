@@ -11,10 +11,10 @@ use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionStore;
 use Symfony\Component\Form\AbstractTypeExtension;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\HttpFoundation\RequestStack;
-use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * The "Descrição" textarea of the core contact and company field form (fixed fields too). The field form and the fields API
@@ -48,6 +48,7 @@ class FieldDescriptionFormExtension extends AbstractTypeExtension
         $builder->add('description', TextareaType::class, [
             'mapped'     => false,
             'required'   => true,
+            'trim'       => true,
             'data'       => $current,
             'label'      => 'Descrição',
             'label_attr' => ['class' => 'control-label'],
@@ -56,7 +57,6 @@ class FieldDescriptionFormExtension extends AbstractTypeExtension
                 'rows'        => 3,
                 'maxlength'   => FieldDescriptionStore::MAX_LENGTH,
             ],
-            'constraints' => [new NotBlank(['message' => $isApi ? 'description required' : ($isNew ? 'Descrição é obrigatória em campos novos.' : 'Descrição é obrigatória.')])],
         ]);
 
         // PUT/PATCH without the key keep the stored text: only a key that was sent changes it.
@@ -65,11 +65,20 @@ class FieldDescriptionFormExtension extends AbstractTypeExtension
             $data = $event->getData();
             $sent = is_array($data) && array_key_exists('description', $data);
         });
-        $builder->addEventListener(FormEvents::POST_SUBMIT, function (FormEvent $event) use (&$sent): void {
+        $builder->addEventListener(FormEvents::POST_SUBMIT, function (FormEvent $event) use (&$sent, $current, $isApi, $isNew): void {
             $form  = $event->getForm();
             $field = $form->getData();
-            if ($field instanceof LeadField && $sent && $form->get('description')->isSubmitted()) {
-                $this->pending->set($field, (string) $form->get('description')->getData());
+            $child = $form->get('description');
+            // Validated here, not with NotBlank: an unsubmitted child (PATCH without the key) skips constraints, and a PUT without the
+            // key submits null (clearMissing) although a text is stored. The effective value is the sent text, else the stored one.
+            $text = $sent ? trim((string) $child->getData()) : trim((string) $current);
+            if ('' === $text) {
+                $child->addError(new FormError($isApi ? 'description required' : ($isNew ? 'Descrição é obrigatória em campos novos.' : 'Descrição é obrigatória.')));
+            } elseif (mb_strlen($text) > FieldDescriptionStore::MAX_LENGTH) {
+                $child->addError(new FormError($isApi ? 'description too long (max '.FieldDescriptionStore::MAX_LENGTH.')' : 'Descrição deve ter no máximo '.FieldDescriptionStore::MAX_LENGTH.' caracteres.'));
+            }
+            if ($field instanceof LeadField && $sent && $child->isSubmitted()) {
+                $this->pending->set($field, $text);
             }
         });
     }
