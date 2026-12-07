@@ -95,7 +95,7 @@ class FieldEditor
             $diff[$name] = ['from' => $from, 'to' => $to];
         }
 
-        $affected = 0;
+        $affected = null; // null = not counted (no change that needs a row count, or column not created yet)
         if ([] !== $diff) {
             $table = $this->table($object);
             $pending = $field->getColumnIsNotCreated();
@@ -103,9 +103,13 @@ class FieldEditor
                 $warnings[] = 'The database column of this field is not created yet (background job): no stored values to check.';
             }
             if (isset($diff['options'])) {
+                if (null === $diff['options']['from']) {
+                    $refused[] = 'The current option list of this field cannot be read, so removed options cannot be checked against stored values: options change refused.';
+                }
                 $refused = array_merge($refused, $this->optionsInUse($field, $table, $diff['options'], $pending));
             }
-            if (isset($diff['charLengthLimit']) && null !== $diff['charLengthLimit']['to'] && !$pending) {
+            if (isset($diff['charLengthLimit']) && null !== $diff['charLengthLimit']['to'] && !$pending
+                && (null === $diff['charLengthLimit']['from'] || (int) $diff['charLengthLimit']['to'] < (int) $diff['charLengthLimit']['from'])) {
                 $refused = array_merge($refused, $this->lengthTooLong($field, $table, (int) $diff['charLengthLimit']['to']));
             }
             if ([] !== $refused) {
@@ -208,6 +212,9 @@ class FieldEditor
         $to    = [];
         foreach ($aliases as $i => $alias) {
             $to[] = ['alias' => $alias, 'order' => $slots[$i]];
+        }
+        if (count(array_unique($slots)) !== count($slots)) {
+            throw new FieldQueryException('The listed fields share the same order slot, so the new order is ambiguous. Fix the order in the fields screen first.', 422);
         }
         $changed = $from !== $to;
 
@@ -366,14 +373,29 @@ class FieldEditor
     private function currentOptions(LeadField $field): ?array
     {
         $list = ($field->getProperties() ?: [])['list'] ?? null;
+        if (null === $list || '' === $list || [] === $list) {
+            return [];
+        }
+        // legacy storage: 'a|b|c'
+        if (is_string($list)) {
+            $list = explode('|', $list);
+        }
         if (!is_array($list)) {
             return null;
         }
-        $out = [];
-        foreach ($list as $item) {
-            // core may store an option as a plain string or {label,value}: report it in the shape the type uses
-            $val   = is_array($item) ? (string) ($item['value'] ?? $item['label'] ?? '') : (string) $item;
-            $label = is_array($item) ? (string) ($item['label'] ?? $val) : $val;
+        $isList = array_is_list($list);
+        $out    = [];
+        foreach ($list as $key => $item) {
+            if (is_array($item)) {
+                $val   = (string) ($item['value'] ?? $item['label'] ?? '');
+                $label = (string) ($item['label'] ?? $val);
+            } elseif (is_scalar($item)) {
+                // plain string, or value => label map
+                $val   = $isList ? (string) $item : (string) $key;
+                $label = (string) $item;
+            } else {
+                return null;
+            }
             $out[] = 'lookup' === $field->getType() ? $val : ['label' => $label, 'value' => $val];
         }
 
