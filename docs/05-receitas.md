@@ -61,3 +61,17 @@ As receitas são o passo a passo que a IA segue para tarefas com vários passos.
 2. Candidatos: contagem 0 ou não publicado.
 3. `segment_usage` mostra se algo usa o segmento; `segment_stats` mostra se nunca foi montado ou não teve movimento.
 4. A IA entrega os grupos: vazios e sem uso, vazios mas usados, nunca montados, não publicados. Só lê; apagar fica com você.
+
+### Manter o glossário de IA (`glossary`)
+
+1. `glossary_get` mostra `builtAt`, `stale` e `missingCount`.
+2. Com `stale` true ou `builtAt` nulo, `glossary_build` com `dryRun` true informa as contagens sem gravar.
+3. Com o seu OK, `glossary_build` com `dryRun` false reconstrói. A construção é sempre manual.
+4. Campos com `missing` true não têm descrição: peça o significado a você, não adivinhe.
+
+### Montar um segmento a partir de uma descrição (`segments-build`)
+
+1. `glossary_get` com `search` para cada termo do pedido; use alias, tipo, valores e significado.
+2. Termo sem entrada ou com `missing` true: a IA pergunta o que significa.
+3. `fields_get` confirma que o campo existe, está publicado e com `columnPending` false; `segments_list` mostra se já existe segmento parecido.
+4. A IA propõe os filtros com o significado de cada um. Só lê; você cria o segmento no Mautic.
