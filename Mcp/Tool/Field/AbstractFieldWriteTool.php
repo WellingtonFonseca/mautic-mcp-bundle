@@ -24,7 +24,7 @@ abstract class AbstractFieldWriteTool implements AnnotatedToolInterface
         'isVisible'          => ['type' => 'boolean', 'default' => true],
         'isListable'         => ['type' => 'boolean', 'default' => true],
         'isUniqueIdentifier' => ['type' => 'boolean', 'default' => false],
-        'order'              => ['type' => 'integer', 'description' => 'Default: after the last field.'],
+        'order'              => ['type' => 'integer', 'description' => 'Ignored: a new field is always placed after the last existing field (existing fields are never reordered).'],
         'defaultValue'       => ['type' => ['string', 'number', 'boolean', 'null']],
         'properties'         => ['type' => 'object', 'description' => 'Type properties, e.g. {"list":[...]} for select (see fields_types).'],
     ];

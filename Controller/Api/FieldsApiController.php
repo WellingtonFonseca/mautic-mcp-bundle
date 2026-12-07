@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MauticPlugin\MauticMcpBundle\Controller\Api;
 
 use MauticPlugin\MauticMcpBundle\Exception\FieldQueryException;
+use MauticPlugin\MauticMcpBundle\Mcp\Tool\Field\AbstractFieldWriteTool;
 use MauticPlugin\MauticMcpBundle\Service\Confirmation\ConfirmationService;
 use MauticPlugin\MauticMcpBundle\Service\Field\FieldReader;
 use MauticPlugin\MauticMcpBundle\Service\Field\FieldWriter;
@@ -57,6 +58,10 @@ class FieldsApiController extends AbstractController
         $body = $this->body($request);
         $dry  = $body['dryRun'] ?? true;
         unset($body['dryRun']);
+        $unknown = array_diff(array_keys($body), array_keys(AbstractFieldWriteTool::FIELD_PROPERTIES));
+        if ([] !== $unknown) {
+            return new JsonResponse(['errors' => [['code' => 400, 'message' => 'Unknown argument: '.implode(', ', $unknown).'.']]], 400);
+        }
 
         return $this->write($request, 'fields_create', ['object' => $object] + $body + ['dryRun' => $dry]);
     }

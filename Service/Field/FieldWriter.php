@@ -125,15 +125,15 @@ class FieldWriter
                 $report['limitHit'] = true;
                 $report['notApplied'][] = $alias;
                 continue;
-            } catch (\Doctrine\DBAL\Exception $e) {
-                if ($e->getMessage() === $this->translator->trans('mautic.lead.field.max_column_error')) {
+            } catch (\Throwable $e) {
+                if ($e instanceof \Doctrine\DBAL\Exception && $e->getMessage() === $this->translator->trans('mautic.lead.field.max_column_error')) {
                     $report['limitHit']     = true;
                     $report['notApplied'][] = $alias;
                     continue;
                 }
                 $report['invalid'][]    = ['index' => $i, 'alias' => $alias, 'error' => 'Could not create the field: '.$e->getMessage()];
                 $report['notApplied'][] = $alias;
-                break;
+                continue;
             }
             $created = $this->summary($field) + ['id' => (int) $field->getId()];
             $report['created'][] = $created;
@@ -190,7 +190,8 @@ class FieldWriter
         $field->setIsListable($raw['isListable'] ?? true);
         $field->setIsUniqueIdentifier($raw['isUniqueIdentifier'] ?? false);
         $field->setIsFixed(false);
-        $field->setOrder(isset($raw['order']) && is_int($raw['order']) ? $raw['order'] : $order);
+        // an incoming "order" is ignored: core would reorder the existing fields
+        $field->setOrder($order);
         $field->setDefaultValue(null === $default ? null : (string) $default);
 
         $set = $this->fieldModel->setFieldProperties($field, $raw['properties'] ?? []);
