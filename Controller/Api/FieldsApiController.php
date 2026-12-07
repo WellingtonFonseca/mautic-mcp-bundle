@@ -23,6 +23,7 @@ use MauticPlugin\MauticMcpBundle\Service\Confirmation\RestConfirmationRunner;
  *   POST /api/mcp/fields/{object}/definition/apply {definition{fields[]}, dryRun=true}   add-only: creates the missing fields, never changes one
  *   POST /api/mcp/fields/{object}/create          {alias,label,type,...,dryRun=true}   add-only: creates one field
  *   PATCH /api/mcp/fields/{object}/{alias}        {changes{label,group,defaultValue,required,visible,listable,publiclyUpdatable,unique,published,charLengthLimit,options}, dryRun=true}   edits one field
+ *   DELETE /api/mcp/fields/{object}/{alias}       {confirmAlias, dryRun=true}   deletes one field and its column; 422 when blockedBy (segment use, fixed, unique, pending column)
  *   POST /api/mcp/fields/{object}/reorder         {aliases[] ordered, dryRun=true}   reorders the listed fields
  *   The write routes need lead:fields:full; 422 an edit that is refused; a dryRun answer carries a "confirmation" block (POST /api/confirmations/{key}).
  *   400 bad input, 403 no permission, 404 unknown alias
@@ -75,6 +76,23 @@ class FieldsApiController extends AbstractController
         $bad  = $this->unknownKeys($body, ['changes', 'dryRun']);
 
         return $bad ?? $this->editWrite('fields_edit', ['object' => $object, 'alias' => $alias, 'changes' => $body['changes'] ?? null], $body['dryRun'] ?? true, fn (array $a, bool $d): array => $this->editor->edit($a, $d));
+    }
+
+    public function deleteAction(Request $request, string $object, string $alias): JsonResponse
+    {
+        $body = $this->body($request);
+        $bad  = $this->unknownKeys($body, ['confirmAlias', 'dryRun']);
+        $dry  = $body['dryRun'] ?? $request->query->get('dryRun', true);
+        if (is_string($dry)) {
+            $dry = !in_array(strtolower($dry), ['false', '0'], true);
+        }
+        // The stored confirmation carries the alias as confirmAlias: the reviewed dry run is the confirmation.
+        $args = ['object' => $object, 'alias' => $alias, 'confirmAlias' => $alias];
+        if (false === $dry && ($body['confirmAlias'] ?? $request->query->get('confirmAlias')) !== $alias) {
+            return new JsonResponse(['errors' => [['code' => 422, 'message' => '"confirmAlias" must equal "'.$alias.'" to delete the field.']]], 422);
+        }
+
+        return $bad ?? $this->editWrite('fields_delete', $args, $dry, fn (array $a, bool $d): array => $this->editor->delete($a, $d));
     }
 
     public function reorderAction(Request $request, string $object): JsonResponse

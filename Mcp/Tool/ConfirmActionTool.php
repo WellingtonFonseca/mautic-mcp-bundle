@@ -98,6 +98,9 @@ class ConfirmActionTool implements AnnotatedToolInterface
         if (null === $tool) {
             throw new ConfirmationException();
         }
+        if ('fields_delete' === $name && isset($args['alias'])) {
+            $args['confirmAlias'] = $args['alias']; // the reviewed dry run, answered "sim", is the confirmation fields_delete asks for
+        }
         $result = $tool->call($args + ['dryRun' => $dryRun]);
         if (!empty($result['isError']) || !is_array($result['structuredContent'] ?? null)) {
             throw new ConfirmationException((string) ($result['content'][0]['text'] ?? 'The tool refused the call.'), 409);

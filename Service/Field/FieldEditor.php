@@ -16,7 +16,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * Edits and reorders EXISTING core custom fields (contact and company) for fields_edit and fields_reorder (and their REST routes).
- * Needs lead:fields:full, checked first. Never changes an alias or a type, never deletes. A fixed (core) field only takes label and visible.
+ * Needs lead:fields:full, checked first. Never changes an alias or a type. delete() removes one field (see there). A fixed (core) field only takes label and visible.
  * Removing a list option that any row still holds is ALWAYS refused (no override); a charLengthLimit below the longest stored value is refused.
  * Row scans are capped (SCAN_CAP rows) and time-limited: when a scan cannot finish, affectedRows is "unknown" and a check that needs the
  * scan (option in use, length limit) refuses, because the edit cannot be proved safe.
@@ -176,6 +176,92 @@ class FieldEditor
         }
 
         return true;
+    }
+
+    /**
+     * Deletes ONE custom field (and its database column, with every value stored in it). Refused, never overridable: fixed core field,
+     * unique identifier, field used by any segment filter, column still pending, field locked by another user.
+     * dryRun reports blockedBy and rowsWithValue (rows holding a value; null when the column is pending; "unknown" when capped or timed out).
+     * A real run (dryRun=false) needs confirmAlias equal to alias.
+     *
+     * @param array<string, mixed> $args object, alias, confirmAlias
+     *
+     * @return array<string, mixed> object, alias, label, type, dryRun, applied, deletable, blockedBy[{code,message}], rowsWithValue, warnings[]
+     */
+    public function delete(array $args, bool $dryRun): array
+    {
+        $object = $this->allow($args);
+        $alias  = is_string($args['alias'] ?? null) ? trim($args['alias']) : '';
+        if ('' === $alias) {
+            throw new FieldQueryException('"alias" is required.', 400);
+        }
+        $field = $this->fieldModel->getRepository()->findOneBy(['object' => FieldReader::OBJECTS[$object], 'alias' => $alias]);
+        if (!$field instanceof LeadField) {
+            throw new FieldQueryException("No {$object} field with alias \"{$alias}\".", 404);
+        }
+
+        $blocked = [];
+        if ($field->isFixed()) {
+            $blocked[] = ['code' => 'fixed', 'message' => 'A fixed core field cannot be deleted.'];
+        }
+        if ($field->getIsUniqueIdentifier()) {
+            $blocked[] = ['code' => 'unique_identifier', 'message' => 'The field is a unique identifier (contact dedupe and merge depend on it). Remove "unique" with fields_edit first.'];
+        }
+        if ($field->getColumnIsNotCreated()) {
+            $blocked[] = ['code' => 'column_pending', 'message' => 'The database column of this field is not created yet (background job). Wait for it to finish.'];
+        }
+        if ($this->fieldModel->isLocked($field)) {
+            $blocked[] = ['code' => 'locked', 'message' => 'The field is being edited by another user.'];
+        }
+        $segments = [];
+        foreach ($this->fieldModel->getFieldSegments($field) as $segment) {
+            $segments[] = ['id' => (int) $segment->getId(), 'name' => (string) $segment->getName()];
+        }
+        if ([] !== $segments) {
+            $canName   = $this->security->isGranted('lead:lists:viewother');
+            $blocked[] = ['code' => 'used_in_segment', 'message' => 'The field is used by '.count($segments).' segment filter(s); never deletable while used (remove it from the segments first).', 'segmentCount' => count($segments), 'segments' => $canName ? $segments : []];
+        }
+
+        $rows = null;
+        if (!$field->getColumnIsNotCreated()) {
+            $rows = $this->countFilled($field, $this->table($object));
+        }
+        $warnings = ['Deleting drops the database column and every value stored in it; this cannot be undone.'];
+        if ('unknown' === $rows) {
+            $warnings[] = 'rowsWithValue is "unknown": the row count was capped at '.self::SCAN_CAP.' rows or timed out.';
+        }
+
+        $result = ['object' => $object, 'alias' => $alias, 'label' => (string) $field->getLabel(), 'type' => (string) $field->getType(), 'dryRun' => $dryRun, 'applied' => false, 'deletable' => [] === $blocked, 'blockedBy' => $blocked, 'rowsWithValue' => $rows, 'warnings' => $warnings];
+        if ([] !== $blocked) {
+            if (!$dryRun) {
+                throw new FieldQueryException('Field "'.$alias.'" cannot be deleted: '.implode(' ', array_column($blocked, 'message')), 422);
+            }
+
+            return $result;
+        }
+        if ($dryRun) {
+            return $result;
+        }
+        if (($args['confirmAlias'] ?? null) !== $alias) {
+            throw new FieldQueryException('"confirmAlias" must equal "'.$alias.'" to delete the field.', 422);
+        }
+
+        $id = (int) $field->getId();
+        $this->fieldModel->deleteEntity($field);
+        try {
+            $this->auditLog->writeToLog([
+                'bundle'    => 'lead',
+                'object'    => 'field',
+                'objectId'  => $id,
+                'action'    => 'delete',
+                'details'   => ['mcp' => 'fields_delete', 'object' => $object, 'alias' => $alias, 'rowsWithValue' => $rows],
+                'ipAddress' => '',
+            ]);
+        } catch (\Throwable) {
+            // best effort
+        }
+
+        return ['applied' => true] + $result;
     }
 
     /**
