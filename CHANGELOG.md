@@ -6,6 +6,8 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 <!-- v0.30.0 -->
 - Novas ferramentas MCP somente leitura para campos personalizados: fields_list (lista os campos de contato ou empresa, com aviso de coluna ainda não criada), fields_get (um campo pelo alias, com opções e uso em segmento) e fields_types (tipos de campo). Exigem a permissão de ver campos
 - Nova rota REST somente leitura GET /api/mcp/fields/types: lista os tipos de campo personalizado (alias, nome traduzido e chaves de properties) e os tipos que usam lista. Exige a permissão de ver campos
+- Novas ferramentas MCP somente leitura: fields_usage (lista os segmentos que usam um campo de contato ou empresa; sem a permissão de ver segmentos de outros, devolve só a contagem) e fields_get_definition (exporta a definição dos campos em JSON, com definitionVersion; por padrão todos os não fixos, ou só os aliases pedidos). Exigem a permissão de ver campos
+- Novas rotas REST somente leitura GET /api/mcp/fields/{object}/{alias}/usage e GET /api/mcp/fields/{object}/definition (object: contact ou company; na definição, ?aliases=a,b exporta só esses). Exigem a permissão de ver campos
 
 ## 2026-12-02
 <!-- v0.27.0 -->
