@@ -8,6 +8,7 @@ use Mautic\CoreBundle\Security\Permissions\CorePermissions;
 use Mautic\LeadBundle\Entity\LeadField;
 use Mautic\LeadBundle\Model\FieldModel;
 use MauticPlugin\MauticMcpBundle\Exception\FieldQueryException;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionStore;
 
 /**
  * Read-only queries on the core custom fields (contact and company) for the field MCP tools. Same data as core GET /api/fields/{object}.
@@ -21,6 +22,7 @@ class FieldReader
     public function __construct(
         private FieldModel $fieldModel,
         private CorePermissions $security,
+        private FieldDescriptionStore $descriptions,
     ) {
     }
 
@@ -135,8 +137,9 @@ class FieldReader
 
         usort($fields, static fn (LeadField $a, LeadField $b): int => [$a->getOrder(), $a->getId()] <=> [$b->getOrder(), $b->getId()]);
 
-        $list = array_map(static fn (LeadField $f): array => [
+        $list = array_map(fn (LeadField $f): array => [
             'alias'            => (string) $f->getAlias(),
+            'description'      => $this->description($f),
             'label'            => (string) $f->getLabel(),
             'type'             => (string) $f->getType(),
             'group'            => (string) $f->getGroup(),
@@ -209,6 +212,7 @@ class FieldReader
             'id'               => (int) $field->getId(),
             'label'            => (string) $field->getLabel(),
             'alias'            => (string) $field->getAlias(),
+            'description'      => $this->description($field),
             'type'             => (string) $field->getType(),
             'group'            => (string) $field->getGroup(),
             'published'        => (bool) $field->isPublished(),
@@ -220,5 +224,11 @@ class FieldReader
             'order'            => (int) $field->getOrder(),
             'columnPending'    => (bool) $field->getColumnIsNotCreated(),
         ];
+    }
+
+    /** The glossary description of the field ('' when none). */
+    private function description(LeadField $field): string
+    {
+        return (string) $this->descriptions->get((string) $field->getObject(), '', (string) $field->getAlias());
     }
 }

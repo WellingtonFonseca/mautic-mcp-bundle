@@ -17,6 +17,7 @@ abstract class AbstractFieldWriteTool implements AnnotatedToolInterface
     public const FIELD_PROPERTIES = [
         'alias'              => ['type' => 'string', 'description' => 'Field alias (a-z, 0-9, _; starts with a letter; up to 25 chars). Never renamed: a taken or reserved alias is refused.'],
         'label'              => ['type' => 'string'],
+        'description'        => ['type' => 'string', 'description' => 'REQUIRED. What the field and its values mean (up to 1000 characters); the AI glossary uses this text. Saved with the field.'],
         'type'               => ['type' => 'string', 'description' => 'A type from fields_types (text, select, number, date, ...).'],
         'group'              => ['type' => 'string', 'description' => 'Default core.'],
         'isPublished'        => ['type' => 'boolean', 'default' => true],

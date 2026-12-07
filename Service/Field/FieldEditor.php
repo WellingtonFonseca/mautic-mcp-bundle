@@ -12,6 +12,8 @@ use Mautic\LeadBundle\Entity\Lead;
 use Mautic\LeadBundle\Entity\LeadField;
 use Mautic\LeadBundle\Model\FieldModel;
 use MauticPlugin\MauticMcpBundle\Exception\FieldQueryException;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionPending;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionStore;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -41,7 +43,7 @@ class FieldEditor
     ];
 
     private const BOOLEANS     = ['required', 'visible', 'listable', 'publiclyUpdatable', 'unique', 'published'];
-    private const FIXED_ALLOWED = ['label', 'visible'];
+    private const FIXED_ALLOWED = ['label', 'visible', 'description'];
     private const LIST_TYPES    = ['select', 'multiselect', 'lookup'];
 
     public function __construct(
@@ -50,6 +52,8 @@ class FieldEditor
         private ValidatorInterface $validator,
         private AuditLogModel $auditLog,
         private EntityManagerInterface $em,
+        private FieldDescriptionStore $descriptions,
+        private FieldDescriptionPending $pending,
     ) {
     }
 
@@ -76,6 +80,9 @@ class FieldEditor
         $this->checkKeys($field, $changes);
 
         $refused = $warnings = $diff = $unchanged = $new = [];
+        if (!array_key_exists('description', $changes) && '' === (string) $this->descriptions->get((string) $field->getObject(), '', $alias)) {
+            $refused[] = '"description" is required: this field has no description yet, send it in changes.';
+        }
         foreach ($changes as $name => $value) {
             $problem = $this->normalize($field, $name, $value, $new);
             if (null !== $problem) {
@@ -144,6 +151,12 @@ class FieldEditor
                 $properties         = $field->getProperties() ?: [];
                 $properties['list'] = $change['to'];
                 $field->setProperties($properties);
+                continue;
+            }
+            if ('description' === $name) {
+                if (!$dryRun) {
+                    $this->pending->set($field, (string) $change['to']);
+                }
                 continue;
             }
             [, $setter] = self::CHANGES[$name];
@@ -353,14 +366,14 @@ class FieldEditor
                 throw new FieldQueryException('A field "'.$never.'" can never be changed; create a new field instead.', 422);
             }
         }
-        $unknown = array_diff(array_keys($changes), [...array_keys(self::CHANGES), 'options']);
+        $unknown = array_diff(array_keys($changes), [...array_keys(self::CHANGES), 'options', 'description']);
         if ([] !== $unknown) {
             throw new FieldQueryException('Unknown change: '.implode(', ', array_map('strval', $unknown)).'.', 400);
         }
         if ($field->isFixed()) {
             $blocked = array_diff(array_keys($changes), self::FIXED_ALLOWED);
             if ([] !== $blocked) {
-                throw new FieldQueryException('"'.$field->getAlias().'" is a fixed core field: only label and visible can change (refused: '.implode(', ', $blocked).').', 422);
+                throw new FieldQueryException('"'.$field->getAlias().'" is a fixed core field: only label, visible and description can change (refused: '.implode(', ', $blocked).').', 422);
             }
         }
     }
@@ -376,6 +389,11 @@ class FieldEditor
             if (!is_bool($value)) {
                 return '"'.$name.'" must be a boolean.';
             }
+        } elseif ('description' === $name) {
+            if (!is_string($value) || '' === trim($value) || mb_strlen(trim($value)) > 1000) {
+                return '"description" must be a non-empty string up to 1000 characters.';
+            }
+            $value = trim($value);
         } elseif ('label' === $name) {
             if (!is_string($value) || '' === trim($value) || mb_strlen(trim($value)) > 191) {
                 return '"label" must be a non-empty string up to 191 characters.';
@@ -447,6 +465,9 @@ class FieldEditor
     {
         if ('options' === $name) {
             return $this->currentOptions($field);
+        }
+        if ('description' === $name) {
+            return (string) $this->descriptions->get((string) $field->getObject(), '', (string) $field->getAlias());
         }
         [$getter] = self::CHANGES[$name];
 

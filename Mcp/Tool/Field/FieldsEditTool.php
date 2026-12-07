@@ -21,7 +21,7 @@ class FieldsEditTool implements AnnotatedToolInterface
 
     public function description(): string
     {
-        return 'WRITES (changes data, destructive): edits ONE existing custom field of the contact or company object (PATCH /api/mcp/fields/{object}/{alias}). changes may carry label, group, defaultValue, required, visible, listable, publiclyUpdatable, unique, published, charLengthLimit, options (select, multiselect, lookup: the full new list). Report: changes{name:{from,to}}, unchanged[], affectedRows (rows holding a value; null when not counted, i.e. the edit does not need a count or the column is not created yet; "unknown" when the scan was capped at 100000 rows or timed out), warnings[] (e.g. changing "unique" affects contact dedupe and merge). REFUSED, never applied: changing alias or type; any change but label and visible on a fixed core field; a charLengthLimit below the longest stored value; removing a list option that any row still holds (always refused, no override; also refused when the check cannot finish). It never deletes a field or a value. dryRun is true by default: it saves nothing and returns the report with a "confirmation" key; confirm_action applies it. Reorder with fields_reorder. Needs lead:fields:full (checked first).';
+        return 'WRITES (changes data, destructive): edits ONE existing custom field of the contact or company object (PATCH /api/mcp/fields/{object}/{alias}). changes may carry label, description (required when the field has none yet; also on fixed fields), group, defaultValue, required, visible, listable, publiclyUpdatable, unique, published, charLengthLimit, options (select, multiselect, lookup: the full new list). Report: changes{name:{from,to}}, unchanged[], affectedRows (rows holding a value; null when not counted, i.e. the edit does not need a count or the column is not created yet; "unknown" when the scan was capped at 100000 rows or timed out), warnings[] (e.g. changing "unique" affects contact dedupe and merge). REFUSED, never applied: changing alias or type; any change but label and visible on a fixed core field; a charLengthLimit below the longest stored value; removing a list option that any row still holds (always refused, no override; also refused when the check cannot finish). It never deletes a field or a value. dryRun is true by default: it saves nothing and returns the report with a "confirmation" key; confirm_action applies it. Reorder with fields_reorder. Needs lead:fields:full (checked first).';
     }
 
     public function inputSchema(): array
@@ -36,6 +36,7 @@ class FieldsEditTool implements AnnotatedToolInterface
                     'description'          => 'Only the properties to change.',
                     'properties'           => [
                         'label'             => ['type' => 'string'],
+                        'description'       => ['type' => 'string', 'description' => 'What the field and its values mean (1 to 1000 characters; the AI glossary uses it). REQUIRED when the field has no description yet; cannot be emptied.'],
                         'group'             => ['type' => 'string'],
                         'defaultValue'      => ['type' => ['string', 'number', 'boolean', 'null']],
                         'required'          => ['type' => 'boolean'],

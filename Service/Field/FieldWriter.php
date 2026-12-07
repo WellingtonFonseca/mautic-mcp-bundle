@@ -13,6 +13,7 @@ use Mautic\LeadBundle\Field\Exception\CustomFieldLimitException;
 use Mautic\LeadBundle\Helper\FormFieldHelper;
 use Mautic\LeadBundle\Model\FieldModel;
 use MauticPlugin\MauticMcpBundle\Exception\FieldQueryException;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionPending;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -34,6 +35,7 @@ class FieldWriter
         private TranslatorInterface $translator,
         private AuditLogModel $auditLog,
         private EntityManagerInterface $em,
+        private FieldDescriptionPending $pending,
     ) {
     }
 
@@ -182,6 +184,10 @@ class FieldWriter
         if (isset($raw['properties']) && !is_array($raw['properties'])) {
             return '"properties" must be an object.';
         }
+        $description = is_string($raw['description'] ?? null) ? trim($raw['description']) : '';
+        if ('' === $description || mb_strlen($description) > 1000) {
+            return '"description" is required (what the field and its values mean, up to 1000 characters).';
+        }
         $default = $raw['defaultValue'] ?? null;
         if (null !== $default && !is_scalar($default)) {
             return '"defaultValue" must be a scalar.';
@@ -191,6 +197,7 @@ class FieldWriter
         $field->setObject(FieldReader::OBJECTS[$object]);
         $field->setAlias($alias);
         $field->setLabel($label);
+        $this->pending->set($field, $description);
         $field->setType($type);
         $field->setGroup(is_string($raw['group'] ?? null) && '' !== $raw['group'] ? $raw['group'] : 'core');
         $field->setIsPublished($raw['isPublished'] ?? true);

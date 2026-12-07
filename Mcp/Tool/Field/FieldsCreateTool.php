@@ -13,7 +13,7 @@ class FieldsCreateTool extends AbstractFieldWriteTool
 
     public function description(): string
     {
-        return 'WRITES custom fields (add-only): creates ONE field in the contact or company object (POST /api/mcp/fields/{object}/create). Same service and report as fields_apply_definition with a single field: created[], unchanged[], typeMismatches[], aliasCollisions[] (alias taken, reserved or malformed: refused, never renamed), invalid[], columnPending[] (database column is created later by a background job: not usable yet), limitHit. It never changes an existing field. dryRun is true by default: it saves nothing and returns the report with a "confirmation" key; confirm_action applies it. Needs lead:fields:full (checked first).';
+        return 'WRITES custom fields (add-only): creates ONE field ("description" is required and is saved with it) in the contact or company object (POST /api/mcp/fields/{object}/create). Same service and report as fields_apply_definition with a single field: created[], unchanged[], typeMismatches[], aliasCollisions[] (alias taken, reserved or malformed: refused, never renamed), invalid[], columnPending[] (database column is created later by a background job: not usable yet), limitHit. It never changes an existing field. dryRun is true by default: it saves nothing and returns the report with a "confirmation" key; confirm_action applies it. Needs lead:fields:full (checked first).';
     }
 
     public function inputSchema(): array
