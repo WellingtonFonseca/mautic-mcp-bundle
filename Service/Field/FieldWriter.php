@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MauticMcpBundle\Service\Field;
 
+use Doctrine\ORM\EntityManagerInterface;
 use Mautic\CoreBundle\Model\AuditLogModel;
 use Mautic\CoreBundle\Security\Permissions\CorePermissions;
 use Mautic\LeadBundle\Entity\LeadField;
@@ -32,6 +33,7 @@ class FieldWriter
         private ValidatorInterface $validator,
         private TranslatorInterface $translator,
         private AuditLogModel $auditLog,
+        private EntityManagerInterface $em,
     ) {
     }
 
@@ -62,10 +64,11 @@ class FieldWriter
         $types  = array_keys((new FormFieldHelper())->getTypes());
         $seen   = [];
         $order  = $this->nextOrder($object);
+        $emClosed = false;
 
         foreach ($fields as $i => $raw) {
             $alias = is_array($raw) && is_string($raw['alias'] ?? null) ? trim($raw['alias']) : '';
-            if ($report['limitHit']) {
+            if ($report['limitHit'] || $emClosed) {
                 $report['notApplied'][] = $alias;
                 continue;
             }
@@ -133,6 +136,8 @@ class FieldWriter
                 }
                 $report['invalid'][]    = ['index' => $i, 'alias' => $alias, 'error' => 'Could not create the field: '.$e->getMessage()];
                 $report['notApplied'][] = $alias;
+                // a DB/ORM failure closes the EntityManager: nothing else can be written, the remaining aliases go to notApplied
+                $emClosed = !$this->em->isOpen();
                 continue;
             }
             $created = $this->summary($field) + ['id' => (int) $field->getId()];
@@ -143,14 +148,18 @@ class FieldWriter
         }
 
         if (!$dryRun && [] !== $report['created']) {
-            $this->auditLog->writeToLog([
-                'bundle'    => 'lead',
-                'object'    => 'field',
-                'objectId'  => 0,
-                'action'    => 'create',
-                'details'   => ['mcp' => 'fields_apply', 'object' => $object, 'created' => array_column($report['created'], 'alias')],
-                'ipAddress' => '',
-            ]);
+            try {
+                $this->auditLog->writeToLog([
+                    'bundle'    => 'lead',
+                    'object'    => 'field',
+                    'objectId'  => 0,
+                    'action'    => 'create',
+                    'details'   => ['mcp' => 'fields_apply', 'object' => $object, 'created' => array_column($report['created'], 'alias')],
+                    'ipAddress' => '',
+                ]);
+            } catch (\Throwable) {
+                // the audit is best effort (e.g. EntityManager closed): the report of the created fields must still be returned
+            }
         }
 
         return $report;
