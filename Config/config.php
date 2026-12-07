@@ -81,6 +81,8 @@ $mcpFieldRoutes = [
     'mautic_mcp_api_fields_definition' => ['path' => '/mcp/fields/{object}/definition', 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\FieldsApiController::definitionAction', 'method' => 'GET', 'requirements' => ['object' => 'contact|company']],
     'mautic_mcp_api_fields_apply'      => ['path' => '/mcp/fields/{object}/definition/apply', 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\FieldsApiController::applyAction', 'method' => 'POST', 'requirements' => ['object' => 'contact|company']],
     'mautic_mcp_api_fields_create'     => ['path' => '/mcp/fields/{object}/create', 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\FieldsApiController::createAction', 'method' => 'POST', 'requirements' => ['object' => 'contact|company']],
+    'mautic_mcp_api_fields_reorder'    => ['path' => '/mcp/fields/{object}/reorder', 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\FieldsApiController::reorderAction', 'method' => 'POST', 'requirements' => ['object' => 'contact|company']],
+    'mautic_mcp_api_fields_edit'       => ['path' => '/mcp/fields/{object}/{alias}', 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\FieldsApiController::editAction', 'method' => 'PATCH', 'requirements' => ['object' => 'contact|company']],
 ];
 
 // The confirmation of a dryRun (see ConfirmationApiController): the key is a UUID.

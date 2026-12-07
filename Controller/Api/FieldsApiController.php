@@ -7,6 +7,7 @@ namespace MauticPlugin\MauticMcpBundle\Controller\Api;
 use MauticPlugin\MauticMcpBundle\Exception\FieldQueryException;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Field\AbstractFieldWriteTool;
 use MauticPlugin\MauticMcpBundle\Service\Confirmation\ConfirmationService;
+use MauticPlugin\MauticMcpBundle\Service\Field\FieldEditor;
 use MauticPlugin\MauticMcpBundle\Service\Field\FieldReader;
 use MauticPlugin\MauticMcpBundle\Service\Field\FieldWriter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -21,12 +22,14 @@ use MauticPlugin\MauticMcpBundle\Service\Confirmation\RestConfirmationRunner;
  *   GET /api/mcp/fields/{object}/definition      200 {object, definitionVersion, count, fields[]}; ?aliases=a,b exports only those
  *   POST /api/mcp/fields/{object}/definition/apply {definition{fields[]}, dryRun=true}   add-only: creates the missing fields, never changes one
  *   POST /api/mcp/fields/{object}/create          {alias,label,type,...,dryRun=true}   add-only: creates one field
- *   The two POST routes need lead:fields:full; a dryRun answer carries a "confirmation" block (POST /api/confirmations/{key}).
+ *   PATCH /api/mcp/fields/{object}/{alias}        {changes{label,group,defaultValue,required,visible,listable,publiclyUpdatable,unique,published,charLengthLimit,options}, dryRun=true}   edits one field
+ *   POST /api/mcp/fields/{object}/reorder         {aliases[] ordered, dryRun=true}   reorders the listed fields
+ *   The write routes need lead:fields:full; 422 an edit that is refused; a dryRun answer carries a "confirmation" block (POST /api/confirmations/{key}).
  *   400 bad input, 403 no permission, 404 unknown alias
  */
 class FieldsApiController extends AbstractController
 {
-    public function __construct(private FieldReader $reader, private FieldWriter $writer, private ConfirmationService $confirmations)
+    public function __construct(private FieldReader $reader, private FieldWriter $writer, private FieldEditor $editor, private ConfirmationService $confirmations)
     {
     }
 
@@ -64,6 +67,46 @@ class FieldsApiController extends AbstractController
         }
 
         return $this->write($request, 'fields_create', ['object' => $object] + $body + ['dryRun' => $dry]);
+    }
+
+    public function editAction(Request $request, string $object, string $alias): JsonResponse
+    {
+        $body = $this->body($request);
+        $bad  = $this->unknownKeys($body, ['changes', 'dryRun']);
+
+        return $bad ?? $this->editWrite('fields_edit', ['object' => $object, 'alias' => $alias, 'changes' => $body['changes'] ?? null], $body['dryRun'] ?? true, fn (array $a, bool $d): array => $this->editor->edit($a, $d));
+    }
+
+    public function reorderAction(Request $request, string $object): JsonResponse
+    {
+        $body = $this->body($request);
+        $bad  = $this->unknownKeys($body, ['aliases', 'dryRun']);
+
+        return $bad ?? $this->editWrite('fields_reorder', ['object' => $object, 'aliases' => $body['aliases'] ?? null], $body['dryRun'] ?? true, fn (array $a, bool $d): array => $this->editor->reorder($a, $d));
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     * @param string[]             $allowed
+     */
+    private function unknownKeys(array $body, array $allowed): ?JsonResponse
+    {
+        $unknown = array_diff(array_keys($body), $allowed);
+
+        return [] === $unknown ? null : new JsonResponse(['errors' => [['code' => 400, 'message' => 'Unknown argument: '.implode(', ', $unknown).'.']]], 400);
+    }
+
+    /**
+     * @param array<string, mixed>                          $args stored with the confirmation key (no dryRun)
+     * @param callable(array<string, mixed>, bool): array<string, mixed> $run
+     */
+    private function editWrite(string $tool, array $args, mixed $dryRun, callable $run): JsonResponse
+    {
+        if (!is_bool($dryRun)) {
+            return new JsonResponse(['errors' => [['code' => 400, 'message' => '"dryRun" must be a boolean.']]], 400);
+        }
+
+        return $this->answer(fn (): array => $this->confirmations->withKey($run($args, $dryRun), $tool, $args, $dryRun));
     }
 
     /**

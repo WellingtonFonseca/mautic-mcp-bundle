@@ -1,0 +1,482 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MauticPlugin\MauticMcpBundle\Service\Field;
+
+use Doctrine\ORM\EntityManagerInterface;
+use Mautic\CoreBundle\Model\AuditLogModel;
+use Mautic\CoreBundle\Security\Permissions\CorePermissions;
+use Mautic\LeadBundle\Entity\Company;
+use Mautic\LeadBundle\Entity\Lead;
+use Mautic\LeadBundle\Entity\LeadField;
+use Mautic\LeadBundle\Model\FieldModel;
+use MauticPlugin\MauticMcpBundle\Exception\FieldQueryException;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
+
+/**
+ * Edits and reorders EXISTING core custom fields (contact and company) for fields_edit and fields_reorder (and their REST routes).
+ * Needs lead:fields:full, checked first. Never changes an alias or a type, never deletes. A fixed (core) field only takes label and visible.
+ * Removing a list option that any row still holds is ALWAYS refused (no override); a charLengthLimit below the longest stored value is refused.
+ * Row scans are capped (SCAN_CAP rows) and time-limited: when a scan cannot finish, affectedRows is "unknown" and a check that needs the
+ * scan (option in use, length limit) refuses, because the edit cannot be proved safe.
+ */
+class FieldEditor
+{
+    public const SCAN_CAP     = 100000;
+    public const SCAN_TIMEOUT = 3000;
+
+    /** change name => [LeadField getter, setter] */
+    private const CHANGES = [
+        'label'             => ['getLabel', 'setLabel'],
+        'group'             => ['getGroup', 'setGroup'],
+        'defaultValue'      => ['getDefaultValue', 'setDefaultValue'],
+        'required'          => ['isRequired', 'setIsRequired'],
+        'visible'           => ['isVisible', 'setIsVisible'],
+        'listable'          => ['isListable', 'setIsListable'],
+        'publiclyUpdatable' => ['getIsPubliclyUpdatable', 'setIsPubliclyUpdatable'],
+        'unique'            => ['getIsUniqueIdentifier', 'setIsUniqueIdentifier'],
+        'published'         => ['isPublished', 'setIsPublished'],
+        'charLengthLimit'   => ['getCharLengthLimit', 'setCharLengthLimit'],
+    ];
+
+    private const BOOLEANS     = ['required', 'visible', 'listable', 'publiclyUpdatable', 'unique', 'published'];
+    private const FIXED_ALLOWED = ['label', 'visible'];
+    private const LIST_TYPES    = ['select', 'multiselect', 'lookup'];
+
+    public function __construct(
+        private FieldModel $fieldModel,
+        private CorePermissions $security,
+        private ValidatorInterface $validator,
+        private AuditLogModel $auditLog,
+        private EntityManagerInterface $em,
+    ) {
+    }
+
+    /**
+     * @param array<string, mixed> $args object, alias, changes
+     *
+     * @return array<string, mixed> object, alias, dryRun, applied, changes{name: {from,to}}, unchanged[], affectedRows, warnings[]
+     */
+    public function edit(array $args, bool $dryRun): array
+    {
+        $object = $this->allow($args);
+        $alias  = is_string($args['alias'] ?? null) ? trim($args['alias']) : '';
+        if ('' === $alias) {
+            throw new FieldQueryException('"alias" is required.', 400);
+        }
+        $field = $this->fieldModel->getRepository()->findOneBy(['object' => FieldReader::OBJECTS[$object], 'alias' => $alias]);
+        if (!$field instanceof LeadField) {
+            throw new FieldQueryException("No {$object} field with alias \"{$alias}\".", 404);
+        }
+        $changes = $args['changes'] ?? null;
+        if (!is_array($changes) || [] === $changes || array_is_list($changes)) {
+            throw new FieldQueryException('"changes" must be an object with at least one change.', 400);
+        }
+        $this->checkKeys($field, $changes);
+
+        $refused = $warnings = $diff = $unchanged = $new = [];
+        foreach ($changes as $name => $value) {
+            $problem = $this->normalize($field, $name, $value, $new);
+            if (null !== $problem) {
+                $refused[] = $problem;
+            }
+        }
+        if ([] !== $refused) {
+            throw new FieldQueryException(implode(' ', $refused), 422);
+        }
+
+        foreach ($new as $name => $to) {
+            $from = $this->current($field, $name);
+            if ($this->same($from, $to)) {
+                $unchanged[] = $name;
+                continue;
+            }
+            $diff[$name] = ['from' => $from, 'to' => $to];
+        }
+
+        $affected = 0;
+        if ([] !== $diff) {
+            $table = $this->table($object);
+            $pending = $field->getColumnIsNotCreated();
+            if ($pending) {
+                $warnings[] = 'The database column of this field is not created yet (background job): no stored values to check.';
+            }
+            if (isset($diff['options'])) {
+                $refused = array_merge($refused, $this->optionsInUse($field, $table, $diff['options'], $pending));
+            }
+            if (isset($diff['charLengthLimit']) && null !== $diff['charLengthLimit']['to'] && !$pending) {
+                $refused = array_merge($refused, $this->lengthTooLong($field, $table, (int) $diff['charLengthLimit']['to']));
+            }
+            if ([] !== $refused) {
+                throw new FieldQueryException(implode(' ', $refused), 422);
+            }
+            if (array_intersect(['options', 'charLengthLimit', 'unique', 'required', 'published'], array_keys($diff)) && !$pending) {
+                $affected = $this->countFilled($field, $table);
+                if ('unknown' === $affected) {
+                    $warnings[] = 'affectedRows is "unknown": the row count was capped at '.self::SCAN_CAP.' rows or timed out.';
+                }
+            }
+            $warnings = array_merge($warnings, $this->warnings($field, $diff));
+            if (!$this->apply($field, $diff, $dryRun, $object)) {
+                throw new FieldQueryException('The edit is not valid for this field: '.$this->lastViolation, 422);
+            }
+        }
+
+        return ['object' => $object, 'alias' => $alias, 'dryRun' => $dryRun, 'applied' => !$dryRun && [] !== $diff, 'changes' => $diff, 'unchanged' => $unchanged, 'affectedRows' => $affected, 'warnings' => $warnings];
+    }
+
+    private string $lastViolation = '';
+
+    /**
+     * Sets the new values on the field and validates. dryRun: the managed entity is refreshed afterwards so nothing can be flushed by accident.
+     *
+     * @param array<string, array{from: mixed, to: mixed}> $diff
+     */
+    private function apply(LeadField $field, array $diff, bool $dryRun, string $object): bool
+    {
+        foreach ($diff as $name => $change) {
+            if ('options' === $name) {
+                $properties         = $field->getProperties() ?: [];
+                $properties['list'] = $change['to'];
+                $field->setProperties($properties);
+                continue;
+            }
+            [, $setter] = self::CHANGES[$name];
+            $field->{$setter}($change['to']);
+        }
+        foreach ($this->validator->validate($field) as $violation) {
+            $this->lastViolation = (string) $violation->getMessage();
+            $this->em->refresh($field);
+
+            return false;
+        }
+        if ($dryRun) {
+            $this->em->refresh($field);
+
+            return true;
+        }
+
+        $this->fieldModel->saveEntity($field);
+        try {
+            $this->auditLog->writeToLog([
+                'bundle'    => 'lead',
+                'object'    => 'field',
+                'objectId'  => (int) $field->getId(),
+                'action'    => 'update',
+                'details'   => ['mcp' => 'fields_edit', 'object' => $object, 'alias' => (string) $field->getAlias(), 'changes' => array_keys($diff)],
+                'ipAddress' => '',
+            ]);
+        } catch (\Throwable) {
+            // the audit is best effort: the saved edit must still be reported
+        }
+
+        return true;
+    }
+
+    /**
+     * @param array<string, mixed> $args object, aliases (ordered)
+     *
+     * @return array<string, mixed> object, dryRun, applied, order{from[],to[]} (each {alias,order}), unchanged
+     */
+    public function reorder(array $args, bool $dryRun): array
+    {
+        $object  = $this->allow($args);
+        $aliases = $args['aliases'] ?? null;
+        if (!is_array($aliases) || !array_is_list($aliases) || count($aliases) < 2 || count($aliases) > FieldWriter::MAX_FIELDS
+            || array_filter($aliases, static fn ($a): bool => !is_string($a) || '' === trim($a))) {
+            throw new FieldQueryException('"aliases" must be a list of 2 to '.FieldWriter::MAX_FIELDS.' field aliases.', 400);
+        }
+        $aliases = array_map('trim', $aliases);
+        if (count(array_unique($aliases)) !== count($aliases)) {
+            throw new FieldQueryException('"aliases" must not repeat an alias.', 400);
+        }
+        $fields = [];
+        foreach ($aliases as $alias) {
+            $field = $this->fieldModel->getRepository()->findOneBy(['object' => FieldReader::OBJECTS[$object], 'alias' => $alias]);
+            if (!$field instanceof LeadField) {
+                throw new FieldQueryException("No {$object} field with alias \"{$alias}\".", 404);
+            }
+            $fields[$alias] = $field;
+        }
+
+        // The listed fields keep the order slots they hold now; only who sits in which slot changes. Unlisted fields never move.
+        $current = array_values($fields);
+        usort($current, static fn (LeadField $a, LeadField $b): int => [$a->getOrder(), $a->getId()] <=> [$b->getOrder(), $b->getId()]);
+        $slots = array_map(static fn (LeadField $f): int => (int) $f->getOrder(), $current);
+        $from  = array_map(static fn (LeadField $f): array => ['alias' => (string) $f->getAlias(), 'order' => (int) $f->getOrder()], $current);
+        $to    = [];
+        foreach ($aliases as $i => $alias) {
+            $to[] = ['alias' => $alias, 'order' => $slots[$i]];
+        }
+        $changed = $from !== $to;
+
+        if ($changed && !$dryRun) {
+            foreach ($to as $row) {
+                $fields[$row['alias']]->setOrder($row['order']);
+                $this->em->persist($fields[$row['alias']]);
+            }
+            $this->em->flush();
+            try {
+                $this->auditLog->writeToLog([
+                    'bundle'    => 'lead',
+                    'object'    => 'field',
+                    'objectId'  => 0,
+                    'action'    => 'update',
+                    'details'   => ['mcp' => 'fields_reorder', 'object' => $object, 'aliases' => $aliases],
+                    'ipAddress' => '',
+                ]);
+            } catch (\Throwable) {
+                // best effort
+            }
+        }
+
+        return ['object' => $object, 'dryRun' => $dryRun, 'applied' => $changed && !$dryRun, 'order' => ['from' => $from, 'to' => $to], 'unchanged' => !$changed];
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     */
+    private function allow(array $args): string
+    {
+        if (!$this->security->isGranted('lead:fields:full')) {
+            throw new FieldQueryException('Permission denied: lead:fields:full is required.', 403);
+        }
+        $object = $args['object'] ?? null;
+        if (!is_string($object) || !isset(FieldReader::OBJECTS[$object])) {
+            throw new FieldQueryException('"object" is required and must be "contact" or "company".', 400);
+        }
+
+        return $object;
+    }
+
+    /**
+     * @param array<string, mixed> $changes
+     */
+    private function checkKeys(LeadField $field, array $changes): void
+    {
+        foreach (['alias', 'type'] as $never) {
+            if (array_key_exists($never, $changes)) {
+                throw new FieldQueryException('A field "'.$never.'" can never be changed; create a new field instead.', 422);
+            }
+        }
+        $unknown = array_diff(array_keys($changes), [...array_keys(self::CHANGES), 'options']);
+        if ([] !== $unknown) {
+            throw new FieldQueryException('Unknown change: '.implode(', ', array_map('strval', $unknown)).'.', 400);
+        }
+        if ($field->isFixed()) {
+            $blocked = array_diff(array_keys($changes), self::FIXED_ALLOWED);
+            if ([] !== $blocked) {
+                throw new FieldQueryException('"'.$field->getAlias().'" is a fixed core field: only label and visible can change (refused: '.implode(', ', $blocked).').', 422);
+            }
+        }
+    }
+
+    /**
+     * Validates one requested change and puts its new value in $new. Returns the refusal text, or null.
+     *
+     * @param array<string, mixed> $new
+     */
+    private function normalize(LeadField $field, string $name, mixed $value, array &$new): ?string
+    {
+        if (in_array($name, self::BOOLEANS, true)) {
+            if (!is_bool($value)) {
+                return '"'.$name.'" must be a boolean.';
+            }
+        } elseif ('label' === $name) {
+            if (!is_string($value) || '' === trim($value) || mb_strlen(trim($value)) > 191) {
+                return '"label" must be a non-empty string up to 191 characters.';
+            }
+            $value = trim($value);
+        } elseif ('group' === $name) {
+            if (!is_string($value) || '' === trim($value)) {
+                return '"group" must be a non-empty string.';
+            }
+            $value = trim($value);
+        } elseif ('defaultValue' === $name) {
+            if (null !== $value && !is_scalar($value)) {
+                return '"defaultValue" must be a scalar or null.';
+            }
+            $value = null === $value ? null : (string) $value;
+        } elseif ('charLengthLimit' === $name) {
+            if (null !== $value && (!is_int($value) || $value < 1 || $value > 191)) {
+                return '"charLengthLimit" must be an integer from 1 to 191, or null.';
+            }
+        } elseif ('options' === $name) {
+            $type = (string) $field->getType();
+            if (!in_array($type, self::LIST_TYPES, true)) {
+                return '"options" only applies to select, multiselect and lookup fields, not "'.$type.'".';
+            }
+            $options = $this->options($type, $value);
+            if (is_string($options)) {
+                return $options;
+            }
+            $value = $options;
+        }
+        $new[$name] = $value;
+
+        return null;
+    }
+
+    /**
+     * @return list<mixed>|string normalized list (select/multiselect: [{label,value}], lookup: [string]) or the refusal text
+     */
+    private function options(string $type, mixed $value): array|string
+    {
+        if (!is_array($value) || !array_is_list($value) || [] === $value) {
+            return '"options" must be a non-empty list.';
+        }
+        $out  = [];
+        $seen = [];
+        foreach ($value as $item) {
+            if (is_string($item) && '' !== trim($item)) {
+                $label = $val = trim($item);
+            } elseif (is_array($item) && is_string($item['value'] ?? null) && '' !== trim($item['value'])) {
+                $val   = trim($item['value']);
+                $label = is_string($item['label'] ?? null) && '' !== trim($item['label']) ? trim($item['label']) : $val;
+            } else {
+                return 'Each option must be a non-empty string or {label, value}.';
+            }
+            if ('multiselect' === $type && str_contains($val, '|')) {
+                return 'A multiselect option value cannot contain "|".';
+            }
+            if (isset($seen[$val])) {
+                return 'Option value "'.$val.'" appears twice.';
+            }
+            $seen[$val] = true;
+            $out[]      = 'lookup' === $type ? $val : ['label' => $label, 'value' => $val];
+        }
+
+        return $out;
+    }
+
+    private function current(LeadField $field, string $name): mixed
+    {
+        if ('options' === $name) {
+            return $this->currentOptions($field);
+        }
+        [$getter] = self::CHANGES[$name];
+
+        return $field->{$getter}();
+    }
+
+    /**
+     * @return list<mixed>|null
+     */
+    private function currentOptions(LeadField $field): ?array
+    {
+        $list = ($field->getProperties() ?: [])['list'] ?? null;
+        if (!is_array($list)) {
+            return null;
+        }
+        $out = [];
+        foreach ($list as $item) {
+            // core may store an option as a plain string or {label,value}: report it in the shape the type uses
+            $val   = is_array($item) ? (string) ($item['value'] ?? $item['label'] ?? '') : (string) $item;
+            $label = is_array($item) ? (string) ($item['label'] ?? $val) : $val;
+            $out[] = 'lookup' === $field->getType() ? $val : ['label' => $label, 'value' => $val];
+        }
+
+        return $out;
+    }
+
+    private function same(mixed $from, mixed $to): bool
+    {
+        return json_encode($from) === json_encode($to);
+    }
+
+    /**
+     * @param array<string, array{from: mixed, to: mixed}> $diff
+     *
+     * @return string[]
+     */
+    private function warnings(LeadField $field, array $diff): array
+    {
+        $w = [];
+        if (isset($diff['unique'])) {
+            $w[] = 'Changing "unique" changes which fields identify a contact: contact dedupe and merge behave differently afterwards.';
+        }
+        if (isset($diff['published']) && false === $diff['published']['to'] && $this->fieldModel->isUsedField($field)) {
+            $w[] = 'The field is used by segment filters; unpublishing it may break them.';
+        }
+        if (isset($diff['required']) && true === $diff['required']['to']) {
+            $w[] = 'Existing rows with an empty value are not changed; forms and edits will require a value.';
+        }
+        if (isset($diff['defaultValue'])) {
+            $w[] = 'defaultValue only applies to new contacts; stored values are not changed.';
+        }
+
+        return $w;
+    }
+
+    private function table(string $object): string
+    {
+        return $this->em->getClassMetadata('contact' === $object ? Lead::class : Company::class)->getTableName();
+    }
+
+    /**
+     * @param array{from: mixed, to: mixed} $change
+     *
+     * @return string[] refusals
+     */
+    private function optionsInUse(LeadField $field, string $table, array $change, bool $pending): array
+    {
+        $values = static fn (mixed $list): array => array_map(static fn ($o): string => is_array($o) ? (string) $o['value'] : (string) $o, is_array($list) ? $list : []);
+        $removed = array_values(array_diff($values($change['from']), $values($change['to'])));
+        if ([] === $removed || $pending) {
+            return [];
+        }
+        $col      = $this->em->getConnection()->quoteIdentifier((string) $field->getAlias());
+        $multi    = 'multiselect' === $field->getType();
+        $refusals = [];
+        foreach ($removed as $value) {
+            $where = $multi ? "CONCAT('|', {$col}, '|') LIKE :v" : "{$col} = :v";
+            $param = $multi ? '%|'.addcslashes($value, '\\%_').'|%' : $value;
+            try {
+                $found = $this->em->getConnection()->fetchOne("SELECT /*+ MAX_EXECUTION_TIME(".self::SCAN_TIMEOUT.") */ 1 FROM {$table} WHERE {$where} LIMIT 1", ['v' => $param]);
+            } catch (\Throwable) {
+                $refusals[] = 'Option "'.$value.'" cannot be removed: the check for contacts using it timed out or failed, so it cannot be proved unused.';
+                continue;
+            }
+            if (false !== $found) {
+                $refusals[] = 'Option "'.$value.'" cannot be removed: stored values still use it (never overridable).';
+            }
+        }
+
+        return $refusals;
+    }
+
+    /**
+     * @return string[] refusals
+     */
+    private function lengthTooLong(LeadField $field, string $table, int $limit): array
+    {
+        $col = $this->em->getConnection()->quoteIdentifier((string) $field->getAlias());
+        try {
+            $row = $this->em->getConnection()->fetchAssociative("SELECT /*+ MAX_EXECUTION_TIME(".self::SCAN_TIMEOUT.") */ MAX(CHAR_LENGTH(c)) AS m, COUNT(*) AS n FROM (SELECT {$col} AS c FROM {$table} WHERE {$col} IS NOT NULL LIMIT ".(self::SCAN_CAP + 1).') x');
+        } catch (\Throwable) {
+            return ['"charLengthLimit" cannot be lowered: the check of the longest stored value timed out or failed.'];
+        }
+        $max = (int) ($row['m'] ?? 0);
+        if ($max > $limit) {
+            return ['"charLengthLimit" '.$limit.' is below the longest stored value ('.$max.' characters).'];
+        }
+        if ((int) ($row['n'] ?? 0) > self::SCAN_CAP) {
+            return ['"charLengthLimit" cannot be lowered: more than '.self::SCAN_CAP.' rows hold a value, so the longest one could not be proved to fit.'];
+        }
+
+        return [];
+    }
+
+    private function countFilled(LeadField $field, string $table): int|string
+    {
+        $col = $this->em->getConnection()->quoteIdentifier((string) $field->getAlias());
+        try {
+            $n = (int) $this->em->getConnection()->fetchOne("SELECT /*+ MAX_EXECUTION_TIME(".self::SCAN_TIMEOUT.") */ COUNT(*) FROM (SELECT 1 FROM {$table} WHERE {$col} IS NOT NULL AND CAST({$col} AS CHAR) <> '' LIMIT ".(self::SCAN_CAP + 1).') x');
+        } catch (\Throwable) {
+            return 'unknown';
+        }
+
+        return $n > self::SCAN_CAP ? 'unknown' : $n;
+    }
+}
