@@ -2,6 +2,9 @@
 
 Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD" e uma linha "- " por mudança (a tela do plugin lê este arquivo).
 
+## 2026-12-07
+- Nova rota REST somente leitura GET /api/mcp/fields/types: lista os tipos de campo personalizado (alias, nome traduzido e chaves de properties) e os tipos que usam lista. Exige a permissão de ver campos
+
 ## 2026-12-02
 <!-- v0.27.0 -->
 <!-- v0.28.0 -->
