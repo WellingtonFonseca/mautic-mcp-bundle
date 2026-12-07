@@ -77,6 +77,94 @@ class FieldReader
         ]];
     }
 
+    /**
+     * Segments whose filters use the field. Names only with lead:lists:viewother (else count only, segmentsHidden=true).
+     *
+     * @param array<string, mixed> $args object, alias
+     *
+     * @return array<string, mixed>
+     */
+    public function usage(array $args): array
+    {
+        $this->allow();
+        $object = $this->object($args);
+        $field  = $this->find($object, trim($this->string($args, 'alias')));
+
+        $segments = [];
+        foreach ($this->fieldModel->getFieldSegments($field) as $segment) {
+            $segments[] = ['id' => (int) $segment->getId(), 'name' => (string) $segment->getName()];
+        }
+        $result = ['object' => $object, 'alias' => $field->getAlias(), 'usedInSegment' => [] !== $segments, 'segmentCount' => count($segments)];
+
+        if ($this->security->isGranted('lead:lists:viewother')) {
+            return $result + ['segments' => $segments, 'segmentsHidden' => false];
+        }
+
+        return $result + ['segments' => [], 'segmentsHidden' => true];
+    }
+
+    /**
+     * Clone-style definition of the non-fixed fields (or only the given aliases): same shape a later apply can take. definitionVersion is a
+     * hash of the fields content (ids excluded), so two instances with the same fields give the same version.
+     *
+     * @param array<string, mixed> $args object, aliases
+     *
+     * @return array<string, mixed>
+     */
+    public function definition(array $args): array
+    {
+        $this->allow();
+        $object  = $this->object($args);
+        $aliases = $args['aliases'] ?? null;
+        if (null !== $aliases && (!is_array($aliases) || array_filter($aliases, static fn ($a): bool => !is_string($a) || '' === trim($a)))) {
+            throw new FieldQueryException('"aliases" must be a list of non-empty strings.', 400);
+        }
+
+        $fields = [];
+        if (is_array($aliases) && [] !== $aliases) {
+            foreach (array_values(array_unique(array_map('trim', $aliases))) as $alias) {
+                $fields[] = $this->find($object, $alias);
+            }
+        } else {
+            foreach ($this->fieldModel->getRepository()->findBy(['object' => self::OBJECTS[$object]], ['order' => 'ASC', 'id' => 'ASC']) as $field) {
+                if (!$field->isFixed()) {
+                    $fields[] = $field;
+                }
+            }
+        }
+
+        $list = array_map(static fn (LeadField $f): array => [
+            'alias'            => (string) $f->getAlias(),
+            'label'            => (string) $f->getLabel(),
+            'type'             => (string) $f->getType(),
+            'group'            => (string) $f->getGroup(),
+            'isPublished'      => (bool) $f->isPublished(),
+            'isRequired'       => (bool) $f->isRequired(),
+            'isFixed'          => (bool) $f->isFixed(),
+            'isVisible'        => (bool) $f->isVisible(),
+            'isListable'       => (bool) $f->isListable(),
+            'isUniqueIdentifier' => (bool) $f->getIsUniqueIdentifier(),
+            'order'            => (int) $f->getOrder(),
+            'defaultValue'     => $f->getDefaultValue(),
+            'properties'       => $f->getProperties(),
+        ], $fields);
+
+        return ['object' => $object, 'definitionVersion' => sha1((string) json_encode($list)), 'count' => count($list), 'fields' => $list];
+    }
+
+    private function find(string $object, string $alias): LeadField
+    {
+        if ('' === $alias) {
+            throw new FieldQueryException('"alias" is required.', 400);
+        }
+        $field = $this->fieldModel->getRepository()->findOneBy(['object' => self::OBJECTS[$object], 'alias' => $alias]);
+        if (!$field instanceof LeadField) {
+            throw new FieldQueryException("No {$object} field with alias \"{$alias}\".", 404);
+        }
+
+        return $field;
+    }
+
     private function allow(): void
     {
         if (!$this->security->isGranted('lead:fields:view')) {
