@@ -61,12 +61,12 @@ class FieldDescriptionSubscriber implements EventSubscriberInterface
         $this->store->delete((string) $field->getObject(), '', (string) $field->getAlias());
     }
 
-    /** POST /api/fields/{object}/new without description: 422. GET /api/fields/{object}[/{id}]: every field of the JSON gets its "description" ('' when none). */
+    /** POST .../new, PATCH/PUT .../{id}/edit with no description to save: 422. GET /api/fields/{object}[/{id}]: every field of the JSON gets its "description" ('' when none). */
     public function onResponse(ResponseEvent $event): void
     {
         $request = $event->getRequest();
-        if ($event->isMainRequest() && 'POST' === $request->getMethod() && 1 === preg_match('#^/api/fields/(contact|company|lead)/new/?$#', $request->getPathInfo())) {
-            // Core answers a form error with 400; a missing description on a new field is a 422.
+        if ($event->isMainRequest() && in_array($request->getMethod(), ['POST', 'PATCH', 'PUT'], true) && 1 === preg_match('#^/api/fields/(contact|company|lead)/(new|\d+/edit)/?$#', $request->getPathInfo())) {
+            // Core answers a form error with 400; a missing description is a 422.
             $response = $event->getResponse();
             $body     = json_decode((string) $response->getContent(), true);
             if (400 === $response->getStatusCode() && isset($body['errors'][0]['details']['description'])) {
