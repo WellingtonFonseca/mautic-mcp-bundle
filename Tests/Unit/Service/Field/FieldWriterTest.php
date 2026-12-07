@@ -32,6 +32,8 @@ class FieldWriterTest extends TestCase
     private $audit;
     /** @var EntityManagerInterface&\PHPUnit\Framework\MockObject\MockObject */
     private $em;
+    /** @var FieldDescriptionStore&\PHPUnit\Framework\MockObject\MockObject */
+    private $store;
 
     /**
      * @param LeadField[] $existing
@@ -61,7 +63,7 @@ class FieldWriterTest extends TestCase
         $this->em    = $this->createMock(EntityManagerInterface::class);
         $this->em->method('isOpen')->willReturn($emOpen);
 
-        return new FieldWriter($this->model, $security, $validator, $translator, $this->audit, $this->em, new FieldDescriptionPending());
+        return new FieldWriter($this->model, $security, $validator, $translator, $this->audit, $this->em, new FieldDescriptionPending(), $this->store = $this->createMock(FieldDescriptionStore::class));
     }
 
     private function existing(string $alias, string $type, string $object = 'lead'): LeadField
@@ -126,6 +128,14 @@ class FieldWriterTest extends TestCase
             $args['definition']['fields'][0]['description'] = $bad;
         }
 
+        if (null === $bad || '' === trim((string) $bad)) {
+            // D8: a new field without a description refuses the WHOLE apply
+            $this->expectException(FieldQueryException::class);
+            $writer->apply($args, false);
+
+            return;
+        }
+
         $r = $writer->apply($args, false);
 
         $this->assertSame([], $r['created']);
@@ -143,6 +153,50 @@ class FieldWriterTest extends TestCase
         $this->assertSame('typed', $r['typeMismatches'][0]['alias']);
         $this->assertSame(['other', 'Bad Alias', 'dup'], array_column($r['aliasCollisions'], 'alias'));
         $this->assertSame(['dup'], array_column($r['created'], 'alias'), 'only the first dup is created');
+    }
+
+    public function testOverlongDescriptionOnExistingFieldIsInvalidAndNeverStored(): void
+    {
+        $long = str_repeat('x', 1001);
+        $writer = $this->writer(true, [$this->existing('same', 'text')]);
+        $this->store->method('get')->willReturn('');
+        $this->store->expects($this->never())->method('upsert');
+
+        $args = $this->args(['same']);
+        $args['definition']['fields'][0]['description'] = $long;
+        $r = $writer->apply($args, false);
+
+        $this->assertSame(['same'], array_column($r['invalid'], 'alias'));
+        $this->assertSame([], $r['descriptionCopied']);
+    }
+
+    public function testOverlongDescriptionOverrideOnExistingFieldIsInvalidAndNeverStored(): void
+    {
+        $writer = $this->writer(true, [$this->existing('same', 'text')]);
+        $this->store->method('get')->willReturn('');
+        $this->store->expects($this->never())->method('upsert');
+
+        $args = $this->args(['same']);
+        unset($args['definition']['fields'][0]['description']);
+        $args['descriptions'] = ['same' => str_repeat('y', 1001)];
+        $r = $writer->apply($args, false);
+
+        $this->assertSame(['same'], array_column($r['invalid'], 'alias'));
+        $this->assertSame([], $r['descriptionCopied']);
+    }
+
+    public function testDescriptionAtLimitOnExistingFieldIsCopiedWhenEmpty(): void
+    {
+        $writer = $this->writer(true, [$this->existing('same', 'text')]);
+        $this->store->method('get')->willReturn('');
+        $this->store->expects($this->once())->method('upsert');
+
+        $args = $this->args(['same']);
+        $args['definition']['fields'][0]['description'] = str_repeat('z', 1000);
+        $r = $writer->apply($args, false);
+
+        $this->assertSame([], $r['invalid']);
+        $this->assertSame(['same'], $r['descriptionCopied']);
     }
 
     public function testWithoutPermissionNothingHappens(): void
