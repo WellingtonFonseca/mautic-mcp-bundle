@@ -8,6 +8,8 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 <!-- v0.32.0 -->
 <!-- v0.33.0 -->
 <!-- v0.34.0 -->
+<!-- v0.35.0 -->
+- Glossário de IA (sem tela): novas rotas REST GET /api/mcp/glossary (lê os significados dos campos, com filtros e paginação; exige ver campos) e POST /api/mcp/glossary/build (reconstrói; exige gerenciar campos). Novo comando mautic:mcp:glossary:build, com --if-stale para construir só quando estiver desatualizado. A construção é manual. Requer a atualização do banco do plugin.
 - Novas ferramentas MCP somente leitura para campos personalizados: fields_list (lista os campos de contato ou empresa, com aviso de coluna ainda não criada), fields_get (um campo pelo alias, com opções e uso em segmento) e fields_types (tipos de campo). Exigem a permissão de ver campos
 - Nova rota REST somente leitura GET /api/mcp/fields/types: lista os tipos de campo personalizado (alias, nome traduzido e chaves de properties) e os tipos que usam lista. Exige a permissão de ver campos
 - Novas ferramentas MCP somente leitura: fields_usage (lista os segmentos que usam um campo de contato ou empresa; sem a permissão de ver segmentos de outros, devolve só a contagem) e fields_get_definition (exporta a definição dos campos em JSON, com definitionVersion; por padrão todos os não fixos, ou só os aliases pedidos). Exigem a permissão de ver campos
