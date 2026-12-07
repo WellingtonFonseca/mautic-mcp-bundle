@@ -28,8 +28,14 @@ class FieldToolsTest extends TestCase
         $b = (new FieldsGetTool($reader))->call(['object' => 'company', 'alias' => 'x']);
 
         $this->assertFalse($a['isError']);
-        $this->assertSame(['count' => 0, 'fields' => []], $a['structuredContent']);
-        $this->assertSame('{"field":{"alias":"x"}}', $b['content'][0]['text']);
+        $this->assertSame(0, $a['structuredContent']['count']);
+        $this->assertSame([], $a['structuredContent']['fields']);
+        $this->assertSame('x', $b['structuredContent']['field']['alias']);
+        // glossaryHint points the AI to glossary_get, since descriptions are not returned here.
+        foreach ([$a, $b] as $r) {
+            $this->assertStringContainsString('glossary_get', $r['structuredContent']['glossaryHint']);
+            $this->assertStringContainsString('glossaryHint', $r['content'][0]['text']);
+        }
     }
 
     public function testUnknownArgumentIsRejectedWithoutCallingReader(): void
