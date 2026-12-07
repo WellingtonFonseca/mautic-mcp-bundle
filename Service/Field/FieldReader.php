@@ -133,6 +133,8 @@ class FieldReader
             }
         }
 
+        usort($fields, static fn (LeadField $a, LeadField $b): int => [$a->getOrder(), $a->getId()] <=> [$b->getOrder(), $b->getId()]);
+
         $list = array_map(static fn (LeadField $f): array => [
             'alias'            => (string) $f->getAlias(),
             'label'            => (string) $f->getLabel(),

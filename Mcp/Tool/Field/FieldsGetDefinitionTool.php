@@ -13,7 +13,7 @@ class FieldsGetDefinitionTool extends AbstractFieldTool
 
     public function description(): string
     {
-        return 'Export the definition of the core custom fields of the contact or company object as clone-style JSON: definitionVersion (hash of the content) and fields [{alias,label,type,group,isPublished,isRequired,isVisible,isListable,isUniqueIdentifier,order,defaultValue,properties}]. Default: all non-fixed fields; pass aliases to export only those (fixed ones allowed). Read-only: changes nothing, nothing is applied. Needs lead:fields:view (checked before the lookup).';
+        return 'Export the definition of the core custom fields of the contact or company object as clone-style JSON: definitionVersion (hash of the content) and fields [{alias,label,type,group,isPublished,isRequired,isFixed,isVisible,isListable,isUniqueIdentifier,order,defaultValue,properties}]. Default: all non-fixed fields; pass aliases to export only those (fixed ones allowed). Read-only: changes nothing, nothing is applied. Needs lead:fields:view (checked before the lookup).';
     }
 
     public function inputSchema(): array
