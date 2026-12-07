@@ -17,9 +17,15 @@ class GlossaryState
     public function markStale(): void
     {
         $this->db->executeStatement(sprintf(
-            'INSERT INTO %1$s (id, stale, stale_since) VALUES (1, 1, NOW()) ON DUPLICATE KEY UPDATE stale_since = IF(stale = 1, stale_since, VALUES(stale_since)), stale = 1',
+            'INSERT INTO %1$s (id, stale, stale_since, stale_version) VALUES (1, 1, NOW(), 1) ON DUPLICATE KEY UPDATE stale_since = IF(stale = 1, stale_since, VALUES(stale_since)), stale = 1, stale_version = stale_version + 1',
             $this->table()
         ));
+    }
+
+    /** The change counter markStale() bumps. Read it before reading the sources, hand it to markBuilt(). */
+    public function version(): int
+    {
+        return (int) $this->db->fetchOne(sprintf('SELECT stale_version FROM %s WHERE id = 1', $this->table()));
     }
 
     /**
@@ -44,13 +50,20 @@ class GlossaryState
         ];
     }
 
-    /** Records a finished build. Call inside the build transaction. */
-    public function markBuilt(string $builtBy, int $entryCount, int $missingCount, string $sourceHash): void
+    /**
+     * Records a finished build. Call inside the build transaction. $seenVersion = version() read before the sources were read:
+     * if markStale() ran since, the build may have missed that change, so the flag stays stale.
+     */
+    public function markBuilt(string $builtBy, int $entryCount, int $missingCount, string $sourceHash, int $seenVersion): void
     {
         $this->db->executeStatement(sprintf(
-            'INSERT INTO %1$s (id, built_at, built_by, stale, stale_since, entry_count, missing_count, source_hash) VALUES (1, NOW(), :by, 0, NULL, :entries, :missing, :hash) ON DUPLICATE KEY UPDATE built_at = VALUES(built_at), built_by = VALUES(built_by), stale = 0, stale_since = NULL, entry_count = VALUES(entry_count), missing_count = VALUES(missing_count), source_hash = VALUES(source_hash)',
+            'INSERT IGNORE INTO %s (id, stale, stale_since) VALUES (1, 1, NOW())',
             $this->table()
-        ), ['by' => $builtBy, 'entries' => $entryCount, 'missing' => $missingCount, 'hash' => $sourceHash]);
+        ));
+        $this->db->executeStatement(sprintf(
+            'UPDATE %1$s SET built_at = NOW(), built_by = :by, entry_count = :entries, missing_count = :missing, source_hash = :hash, stale = IF(stale_version = :seen, 0, 1), stale_since = IF(stale_version = :seen, NULL, stale_since) WHERE id = 1',
+            $this->table()
+        ), ['by' => $builtBy, 'entries' => $entryCount, 'missing' => $missingCount, 'hash' => $sourceHash, 'seen' => $seenVersion]);
     }
 
     private function table(): string

@@ -34,7 +34,9 @@ class GlossaryBuilder
      */
     public function build(string $builtBy = 'system'): array
     {
-        $fields = array_merge($this->coreFields(), $this->customObjectFields());
+        // Before reading any source: a description saved while we build bumps the counter, markBuilt() then keeps the glossary stale.
+        $seenVersion = $this->state->version();
+        $fields      = array_merge($this->coreFields(), $this->customObjectFields());
         $terms  = $this->terms();
 
         $described = [];
@@ -74,7 +76,7 @@ class GlossaryBuilder
 
         $hash = sha1((string) json_encode([array_map(static fn (array $f): array => [$f['object'], $f['customObject'], $f['alias'], $f['label'], $f['options']], $fields), $described, $terms]));
 
-        $this->db->transactional(function () use ($entries, $builtBy, $missing, $hash): void {
+        $this->db->transactional(function () use ($entries, $builtBy, $missing, $hash, $seenVersion): void {
             $table = $this->table('mcp_glossary_entry');
             $this->db->executeStatement(sprintf('DELETE FROM %s', $table));
             foreach (array_chunk($entries, self::INSERT_SIZE) as $chunk) {
@@ -89,7 +91,7 @@ class GlossaryBuilder
                     $params
                 );
             }
-            $this->state->markBuilt($builtBy, count($entries), $missing, $hash);
+            $this->state->markBuilt($builtBy, count($entries), $missing, $hash, $seenVersion);
         });
 
         return ['entryCount' => count($entries), 'missingCount' => $missing, 'fieldCount' => count($fields), 'termCount' => count($terms), 'sourceHash' => $hash];

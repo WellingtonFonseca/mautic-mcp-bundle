@@ -38,7 +38,7 @@ class Version_0_35_0 extends AbstractMigration
             self::OPTIONS
         ));
         $this->addSql(sprintf(
-            'CREATE TABLE IF NOT EXISTS %1$s (id SMALLINT NOT NULL, built_at DATETIME DEFAULT NULL, built_by VARCHAR(190) DEFAULT NULL, stale TINYINT(1) DEFAULT 1 NOT NULL, stale_since DATETIME DEFAULT NULL, entry_count INT DEFAULT 0 NOT NULL, missing_count INT DEFAULT 0 NOT NULL, source_hash CHAR(40) DEFAULT NULL, PRIMARY KEY(id)) %2$s',
+            'CREATE TABLE IF NOT EXISTS %1$s (id SMALLINT NOT NULL, built_at DATETIME DEFAULT NULL, built_by VARCHAR(190) DEFAULT NULL, stale TINYINT(1) DEFAULT 1 NOT NULL, stale_since DATETIME DEFAULT NULL, stale_version INT UNSIGNED DEFAULT 0 NOT NULL, entry_count INT DEFAULT 0 NOT NULL, missing_count INT DEFAULT 0 NOT NULL, source_hash CHAR(40) DEFAULT NULL, PRIMARY KEY(id)) %2$s',
             $this->concatPrefix('mcp_glossary_state'),
             self::OPTIONS
         ));
