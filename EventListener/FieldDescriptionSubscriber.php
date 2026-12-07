@@ -123,7 +123,7 @@ class FieldDescriptionSubscriber implements EventSubscriberInterface
             .'$d.data("moved",true);'
             .'var $row=$d.closest(".form-group");'
             .'$row.append(\'<span class="help-block">Explique o significado do campo e de seus valores. A IA usa este texto.</span>\');'
-            .'$row.insertAfter($l.closest(".row"));'
+            .'$row.insertAfter($l.closest(".pa-md").children(".row").first());'
             .'}'
             .'var original=Mautic.onPageLoad;'
             .'Mautic.onPageLoad=function(){var result=original.apply(this,arguments);move();return result;};'
