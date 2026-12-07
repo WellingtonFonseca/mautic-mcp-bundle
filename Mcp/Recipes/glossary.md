@@ -13,7 +13,7 @@ Before you build or explain a segment, filter or report that uses a field or a b
 
 ## Steps
 1. `glossary_get` `{"search": "<term, alias or label>"}`. Read `meaning`, `values` and `synonyms` of each entry. Raise `offset` when `total` is greater than the entries returned.
-2. Check `stale` and `builtAt` of the answer. `builtAt` null or `stale` true: the glossary may be outdated. If you have `lead:fields:full`, call `glossary_build` `{}` (idempotent; it only rewrites the derived glossary) and repeat step 1. Otherwise tell the user the glossary is outdated and who can rebuild it.
+2. Check `stale` and `builtAt` of the answer. `builtAt` null or `stale` true: the glossary may be outdated. If you have `lead:fields:full`, call `glossary_build` `{}` first (dryRun defaults to true: it only reports the counts), then `{"dryRun": false}` to rebuild (idempotent; it only rewrites the derived glossary) and repeat step 1. Otherwise tell the user the glossary is outdated and who can rebuild it.
 3. An entry with `missing` true has no description: tell the user and ask for its meaning. To list them all: `glossary_get` `{"missingOnly": true}`. Never invent a meaning.
 
 ## Verify

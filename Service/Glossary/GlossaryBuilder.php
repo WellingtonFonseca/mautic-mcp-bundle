@@ -32,7 +32,7 @@ class GlossaryBuilder
     /**
      * @return array{entryCount: int, missingCount: int, fieldCount: int, termCount: int, sourceHash: string}
      */
-    public function build(string $builtBy = 'system'): array
+    public function build(string $builtBy = 'system', bool $dryRun = false): array
     {
         // Before reading any source: a description saved while we build bumps the counter, markBuilt() then keeps the glossary stale.
         $seenVersion = $this->state->version();
@@ -75,6 +75,10 @@ class GlossaryBuilder
         }
 
         $hash = sha1((string) json_encode([array_map(static fn (array $f): array => [$f['object'], $f['customObject'], $f['alias'], $f['label'], $f['options']], $fields), $described, $terms]));
+
+        if ($dryRun) {
+            return ['entryCount' => count($entries), 'missingCount' => $missing, 'fieldCount' => count($fields), 'termCount' => count($terms), 'sourceHash' => $hash];
+        }
 
         $this->db->transactional(function () use ($entries, $builtBy, $missing, $hash, $seenVersion): void {
             $table = $this->table('mcp_glossary_entry');

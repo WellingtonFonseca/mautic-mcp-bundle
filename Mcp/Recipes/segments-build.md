@@ -24,4 +24,4 @@ The user describes a group of contacts in business words and wants the segment f
 
 ## On error
 - Permission error: the connection lacks `lead:fields:view` or `lead:lists:view*`; stop and tell the user.
-- Field not found in step 3: the glossary is outdated; rebuild (recipe `glossary`) and repeat.
+- Field not found in step 3: the glossary is outdated; rebuild (recipe `glossary`; `glossary_build` needs `{"dryRun": false}` to write) and repeat.
