@@ -7,7 +7,7 @@ grupo: Confirmações
 menu: Confirmar uma simulação
 ---
 
-As rotas de gravação (`/api/access/roles/apply`, `/api/access/users/apply`, `/api/settings/contact-columns`, `/api/settings/prefixes`, `/api/settings/apply`, `/api/mcp/fields/{object}/definition/apply`, `/api/mcp/fields/{object}/create`) devolvem, na simulação (`dryRun` true), um bloco `confirmation` com `key` (UUID), `expiresAt` e `howTo`. A chave vale 7 dias. `POST` com `decision` `sim` aplica; `não` descarta. `GET` mostra a ferramenta e os argumentos guardados (senhas e tokens saem como `***`). Se os dados mudaram desde a simulação, `sim` não grava: devolve um novo relatório com nova chave. Enviar `dryRun` false direto continua gravando sem chave.
+As rotas de gravação (`/api/access/roles/apply`, `/api/access/users/apply`, `/api/settings/contact-columns`, `/api/settings/prefixes`, `/api/settings/apply`, `/api/mcp/fields/{object}/definition/apply`, `/api/mcp/fields/{object}/create`, `/api/mcp/fields/{object}/{alias}`, `/api/mcp/fields/{object}/reorder`) devolvem, na simulação (`dryRun` true), um bloco `confirmation` com `key` (UUID), `expiresAt` e `howTo`. A chave vale 7 dias. `POST` com `decision` `sim` aplica; `não` descarta. `GET` mostra a ferramenta e os argumentos guardados (senhas e tokens saem como `***`). Se os dados mudaram desde a simulação, `sim` não grava: devolve um novo relatório com nova chave. Enviar `dryRun` false direto continua gravando sem chave.
 
 :::meta
 **Login:** OAuth2 · só vale a chave do mesmo usuário e cliente
