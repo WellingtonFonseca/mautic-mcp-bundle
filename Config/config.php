@@ -97,10 +97,20 @@ $mcpConfirmationRoutes = (static function (): array {
     ];
 })();
 
+// The built AI glossary (see GlossaryApiController): under /mcp/ so core's routes never take them.
+$mcpGlossaryRoutes = (static function (): array {
+    $c = 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\GlossaryApiController::';
+
+    return [
+        'mautic_mcp_api_glossary'       => ['path' => '/mcp/glossary', 'controller' => $c.'listAction', 'method' => 'GET'],
+        'mautic_mcp_api_glossary_build' => ['path' => '/mcp/glossary/build', 'controller' => $c.'buildAction', 'method' => 'POST'],
+    ];
+})();
+
 return [
     'name'        => 'Mautic MCP',
     'description' => 'Prepares Mautic to receive AI agents through the MCP protocol, at /api/mcp, with OAuth2 login.',
-    'version'     => '0.34.0',
+    'version'     => '0.35.0',
     'author'      => 'Wellington Fonseca',
     'routes'      => [
         'api' => array_merge([
@@ -109,7 +119,7 @@ return [
                 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\McpController::endpointAction',
                 'method'     => ['POST', 'GET', 'DELETE'],
             ],
-        ], $mcpAccessRoutes, $mcpSegmentRoutes, $mcpCampaignRoutes, $mcpPatchesRoutes, $mcpSettingsRoutes, $mcpFieldRoutes, $mcpConfirmationRoutes),
+        ], $mcpAccessRoutes, $mcpSegmentRoutes, $mcpCampaignRoutes, $mcpPatchesRoutes, $mcpSettingsRoutes, $mcpFieldRoutes, $mcpConfirmationRoutes, $mcpGlossaryRoutes),
         'public' => [
             'mautic_mcp_oauth_protected_resource' => [
                 'path'       => '/.well-known/oauth-protected-resource',

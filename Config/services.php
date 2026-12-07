@@ -56,6 +56,11 @@ return function (ContainerConfigurator $configurator): void {
     // The REST confirmation runner replays Custom Objects keys through their MCP tools: same closure.
     $services->set(\MauticPlugin\MauticMcpBundle\Service\Confirmation\RestConfirmationRunner::class)->arg('$registry', service_closure(ToolRegistry::class));
 
+    // The glossary services read and write the mcp_* tables with the table prefix and DBAL connection (not autowired by type here).
+    foreach ([\MauticPlugin\MauticMcpBundle\Service\Glossary\GlossaryState::class, \MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionStore::class, \MauticPlugin\MauticMcpBundle\Service\Glossary\GlossaryBuilder::class, \MauticPlugin\MauticMcpBundle\Service\Glossary\GlossaryReader::class, \MauticPlugin\MauticMcpBundle\EventListener\CustomObjectDescriptionSubscriber::class] as $mcpGlossaryService) {
+        $services->set($mcpGlossaryService)->arg('$db', service('database_connection'))->arg('$tablePrefix', '%mautic.db_table_prefix%');
+    }
+
     $services->set(Pkce::class)->arg('$cache', service('mautic.helper.cache_storage'));
     $services->set(ClientRegistrar::class)->arg('$cache', service('mautic.helper.cache_storage'));
     $services->set(ToolRegistry::class)->arg('$tools', tagged_iterator('mautic_mcp.tool'));
