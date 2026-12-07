@@ -117,7 +117,10 @@ class FieldWriter
                     $report['typeMismatches'][] = ['alias' => $alias, 'existingType' => (string) $existing->getType(), 'definitionType' => $type];
                 } else {
                     $report['unchanged'][] = $alias;
-                    $this->carryDescription($existing, $raw, $dryRun, $report);
+                    $error = $this->carryDescription($existing, $raw, $dryRun, $report);
+                    if (null !== $error) {
+                        $report['invalid'][] = ['index' => $i, 'alias' => $alias, 'error' => $error];
+                    }
                 }
                 continue;
             }
@@ -219,12 +222,17 @@ class FieldWriter
      *
      * @param array<string, mixed> $raw
      * @param array<string, mixed> $report
+     *
+     * @return string|null error when the description is over 1000 characters (nothing is stored), else null
      */
-    private function carryDescription(LeadField $existing, array $raw, bool $dryRun, array &$report): void
+    private function carryDescription(LeadField $existing, array $raw, bool $dryRun, array &$report): ?string
     {
         $text = is_string($raw['description'] ?? null) ? trim($raw['description']) : '';
         if ('' === $text) {
-            return;
+            return null;
+        }
+        if (mb_strlen($text) > 1000) {
+            return '"description" must be up to 1000 characters.';
         }
         $alias   = (string) $existing->getAlias();
         $current = trim((string) $this->descriptions->get((string) $existing->getObject(), '', $alias));
@@ -236,6 +244,8 @@ class FieldWriter
         } elseif ($current !== $text) {
             $report['descriptionKept'][] = $alias;
         }
+
+        return null;
     }
 
     /**
