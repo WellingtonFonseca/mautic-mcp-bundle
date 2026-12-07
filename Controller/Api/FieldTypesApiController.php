@@ -39,7 +39,7 @@ class FieldTypesApiController extends AbstractController
             $definition = is_array($definition) ? $definition : [];
             $types[]    = [
                 'alias'      => (string) $alias,
-                'label'      => $this->label($definition['label'] ?? null, 'mautic.lead.field.type.'.$alias, (string) $alias),
+                'label'      => $this->label($definition['label'] ?? null, (string) $alias),
                 'properties' => array_map('strval', array_keys(is_array($definition['properties'] ?? null) ? $definition['properties'] : [])),
             ];
         }
@@ -47,15 +47,15 @@ class FieldTypesApiController extends AbstractController
         $listTypes = [];
         foreach ($helper->getListTypes() as $key => $value) {
             $alias       = is_string($key) ? $key : (string) $value;
-            $listTypes[] = ['alias' => $alias, 'label' => $this->label(is_string($key) ? $value : null, 'mautic.lead.field.type.'.$alias, $alias)];
+            $listTypes[] = ['alias' => $alias, 'label' => $this->label(is_string($key) ? $value : null, $alias)];
         }
 
         return new JsonResponse(['types' => $types, 'listTypes' => $listTypes]);
     }
 
-    private function label(mixed $given, string $fallbackKey, string $alias): string
+    private function label(mixed $given, string $alias): string
     {
-        foreach ([is_string($given) ? $given : null, $fallbackKey] as $key) {
+        foreach ([is_string($given) ? $given : null, 'mautic.lead.field.type.'.$alias, 'mautic.core.type.'.$alias] as $key) {
             if (null !== $key) {
                 $text = $this->translator->trans($key);
                 if ($text !== $key) {
