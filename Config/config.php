@@ -74,6 +74,11 @@ $mcpSettingsRoutes = (static function (): array {
     ];
 })();
 
+// The read-only custom field types route (see FieldTypesApiController); under /mcp/ so core's /api/fields/{object} routes never take it.
+$mcpFieldRoutes = [
+    'mautic_mcp_api_fields_types' => ['path' => '/mcp/fields/types', 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\FieldTypesApiController::listAction', 'method' => 'GET'],
+];
+
 // The confirmation of a dryRun (see ConfirmationApiController): the key is a UUID.
 $mcpConfirmationRoutes = (static function (): array {
     $c   = 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\ConfirmationApiController::';
@@ -97,7 +102,7 @@ return [
                 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\McpController::endpointAction',
                 'method'     => ['POST', 'GET', 'DELETE'],
             ],
-        ], $mcpAccessRoutes, $mcpSegmentRoutes, $mcpCampaignRoutes, $mcpPatchesRoutes, $mcpSettingsRoutes, $mcpConfirmationRoutes),
+        ], $mcpAccessRoutes, $mcpSegmentRoutes, $mcpCampaignRoutes, $mcpPatchesRoutes, $mcpSettingsRoutes, $mcpFieldRoutes, $mcpConfirmationRoutes),
         'public' => [
             'mautic_mcp_oauth_protected_resource' => [
                 'path'       => '/.well-known/oauth-protected-resource',
