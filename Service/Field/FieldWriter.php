@@ -14,6 +14,7 @@ use Mautic\LeadBundle\Helper\FormFieldHelper;
 use Mautic\LeadBundle\Model\FieldModel;
 use MauticPlugin\MauticMcpBundle\Exception\FieldQueryException;
 use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionPending;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionStore;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -36,13 +37,14 @@ class FieldWriter
         private AuditLogModel $auditLog,
         private EntityManagerInterface $em,
         private FieldDescriptionPending $pending,
+        private FieldDescriptionStore $descriptions,
     ) {
     }
 
     /**
-     * @param array<string, mixed> $args object, definition{fields[]} (as fields_get_definition exports), dryRun
+     * @param array<string, mixed> $args object, definition{fields[]} (as fields_get_definition exports), descriptions{alias: text} (optional: fills the missing description of a NEW field), dryRun
      *
-     * @return array<string, mixed> object, dryRun, created[], unchanged[], typeMismatches[], aliasCollisions[], invalid[], columnPending[], limitHit, notApplied[]
+     * @return array<string, mixed> object, dryRun, created[], unchanged[], typeMismatches[], aliasCollisions[], invalid[], columnPending[], limitHit, notApplied[], missingDescription[], descriptionCopied[], descriptionKept[]
      */
     public function apply(array $args, bool $dryRun): array
     {
@@ -62,7 +64,16 @@ class FieldWriter
             throw new FieldQueryException('The definition is for object "'.(is_string($definition['object']) ? $definition['object'] : '?').'", not "'.$object.'".', 400);
         }
 
-        $report = ['object' => $object, 'dryRun' => $dryRun, 'created' => [], 'unchanged' => [], 'typeMismatches' => [], 'aliasCollisions' => [], 'invalid' => [], 'columnPending' => [], 'limitHit' => false, 'notApplied' => []];
+        $overrides = $args['descriptions'] ?? [];
+        if (!is_array($overrides) || array_is_list($overrides) && [] !== $overrides) {
+            throw new FieldQueryException('"descriptions" must be an object {alias: text}.', 400);
+        }
+        $missing = $this->missingDescriptions($fields, $overrides);
+        if (!$dryRun && [] !== $missing) {
+            throw new FieldQueryException('Nothing was applied: these new fields have no description: '.implode(', ', $missing).'. Send "description" on each field or "descriptions": {alias: text} covering all of them (dryRun lists them in missingDescription).', 422);
+        }
+
+        $report = ['object' => $object, 'dryRun' => $dryRun, 'created' => [], 'unchanged' => [], 'typeMismatches' => [], 'aliasCollisions' => [], 'invalid' => [], 'columnPending' => [], 'limitHit' => false, 'notApplied' => [], 'missingDescription' => $missing, 'descriptionCopied' => [], 'descriptionKept' => []];
         $types  = array_keys((new FormFieldHelper())->getTypes());
         $seen   = [];
         $order  = $this->nextOrder($object);
@@ -94,6 +105,10 @@ class FieldWriter
                 continue;
             }
 
+            if (is_string($overrides[$alias] ?? null) && '' === trim((string) ($raw['description'] ?? ''))) {
+                $raw['description'] = $overrides[$alias];
+            }
+
             $existing = $this->fieldModel->getRepository()->findOneBy(['alias' => $alias]);
             if ($existing instanceof LeadField) {
                 if ($existing->getObject() !== FieldReader::OBJECTS[$object]) {
@@ -102,10 +117,14 @@ class FieldWriter
                     $report['typeMismatches'][] = ['alias' => $alias, 'existingType' => (string) $existing->getType(), 'definitionType' => $type];
                 } else {
                     $report['unchanged'][] = $alias;
+                    $this->carryDescription($existing, $raw, $dryRun, $report);
                 }
                 continue;
             }
 
+            if (in_array($alias, $missing, true)) {
+                continue;
+            }
             $field = $this->build($object, $alias, $type, $raw, $order);
             if (is_string($field)) {
                 $report['invalid'][] = ['index' => $i, 'alias' => $alias, 'error' => $field];
@@ -165,6 +184,58 @@ class FieldWriter
         }
 
         return $report;
+    }
+
+    /**
+     * Aliases of NEW fields (valid alias, not in the database yet) that have no description, neither in the field nor in $overrides.
+     *
+     * @param array<int, mixed>    $fields
+     * @param array<string, mixed> $overrides
+     *
+     * @return string[]
+     */
+    private function missingDescriptions(array $fields, array $overrides): array
+    {
+        $missing = [];
+        foreach ($fields as $raw) {
+            $alias = is_array($raw) && is_string($raw['alias'] ?? null) ? trim($raw['alias']) : '';
+            if (1 !== preg_match('/^[a-z][a-z0-9_]{0,24}$/', $alias) || in_array($alias, $missing, true)) {
+                continue;
+            }
+            $text = is_string($raw['description'] ?? null) ? trim($raw['description']) : '';
+            if ('' === $text && is_string($overrides[$alias] ?? null)) {
+                $text = trim($overrides[$alias]);
+            }
+            if ('' === $text && !$this->fieldModel->getRepository()->findOneBy(['alias' => $alias]) instanceof LeadField) {
+                $missing[] = $alias;
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
+     * An existing target field keeps its description; the definition's one is copied only when the target has none (never overwritten).
+     *
+     * @param array<string, mixed> $raw
+     * @param array<string, mixed> $report
+     */
+    private function carryDescription(LeadField $existing, array $raw, bool $dryRun, array &$report): void
+    {
+        $text = is_string($raw['description'] ?? null) ? trim($raw['description']) : '';
+        if ('' === $text) {
+            return;
+        }
+        $alias   = (string) $existing->getAlias();
+        $current = trim((string) $this->descriptions->get((string) $existing->getObject(), '', $alias));
+        if ('' === $current) {
+            if (!$dryRun) {
+                $this->descriptions->upsert((string) $existing->getObject(), '', $alias, $text);
+            }
+            $report['descriptionCopied'][] = $alias;
+        } elseif ($current !== $text) {
+            $report['descriptionKept'][] = $alias;
+        }
     }
 
     /**

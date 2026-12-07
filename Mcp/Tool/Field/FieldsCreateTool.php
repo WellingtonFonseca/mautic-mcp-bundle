@@ -33,6 +33,9 @@ class FieldsCreateTool extends AbstractFieldWriteTool
         if ($bad = $this->unknown($args, ['object', 'dryRun', ...array_keys(self::FIELD_PROPERTIES)])) {
             return $this->error($bad);
         }
+        if ('' === trim(is_string($args['description'] ?? null) ? $args['description'] : '')) {
+            return $this->error('"description" is required (what the field and its values mean, up to 1000 characters). Nothing was written.');
+        }
         $dryRun = $args['dryRun'] ?? true;
         $object = $args['object'] ?? null;
         unset($args['object'], $args['dryRun']);

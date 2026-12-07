@@ -54,7 +54,7 @@ class FieldsApiController extends AbstractController
     {
         $body = $this->body($request);
 
-        return $this->write($request, 'fields_apply_definition', ['object' => $object, 'definition' => $body['definition'] ?? null, 'dryRun' => $body['dryRun'] ?? true]);
+        return $this->write($request, 'fields_apply_definition', ['object' => $object, 'definition' => $body['definition'] ?? null] + (isset($body['descriptions']) ? ['descriptions' => $body['descriptions']] : []) + ['dryRun' => $body['dryRun'] ?? true]);
     }
 
     public function createAction(Request $request, string $object): JsonResponse
@@ -67,6 +67,10 @@ class FieldsApiController extends AbstractController
             return new JsonResponse(['errors' => [['code' => 400, 'message' => 'Unknown argument: '.implode(', ', $unknown).'.']]], 400);
         }
 
+        if ('' === trim(is_string($body['description'] ?? null) ? $body['description'] : '')) {
+            return new JsonResponse(['errors' => [['code' => 422, 'message' => '"description" is required (what the field and its values mean, up to 1000 characters). Nothing was written.']]], 422);
+        }
+
         return $this->write($request, 'fields_create', ['object' => $object] + $body + ['dryRun' => $dry]);
     }
 
@@ -76,6 +80,14 @@ class FieldsApiController extends AbstractController
         $bad  = $this->unknownKeys($body, ['changes', 'dryRun']);
 
         return $bad ?? $this->editWrite('fields_edit', ['object' => $object, 'alias' => $alias, 'changes' => $body['changes'] ?? null], $body['dryRun'] ?? true, fn (array $a, bool $d): array => $this->editor->edit($a, $d));
+    }
+
+    public function descriptionAction(Request $request, string $object, string $alias): JsonResponse
+    {
+        $body = $this->body($request);
+        $bad  = $this->unknownKeys($body, ['description', 'dryRun']);
+
+        return $bad ?? $this->editWrite('fields_set_description', ['object' => $object, 'alias' => $alias, 'description' => $body['description'] ?? null], $body['dryRun'] ?? true, fn (array $a, bool $d): array => $this->editor->setDescription($a, $d));
     }
 
     public function deleteAction(Request $request, string $object, string $alias): JsonResponse

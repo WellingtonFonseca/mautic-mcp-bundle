@@ -34,6 +34,7 @@ class RestConfirmationRunner
         'fields_apply_definition',
         'fields_create',
         'fields_edit',
+        'fields_set_description',
         'fields_reorder',
         'fields_delete',
     ];

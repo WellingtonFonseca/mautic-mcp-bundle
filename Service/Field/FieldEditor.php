@@ -137,6 +137,49 @@ class FieldEditor
         return ['object' => $object, 'alias' => $alias, 'dryRun' => $dryRun, 'applied' => !$dryRun && [] !== $diff, 'changes' => $diff, 'unchanged' => $unchanged, 'affectedRows' => $affected, 'warnings' => $warnings];
     }
 
+    /**
+     * Sets or replaces the glossary description of ONE field (contact or company, fixed fields too); nothing else of the field changes.
+     *
+     * @param array<string, mixed> $args object, alias, description
+     *
+     * @return array<string, mixed> object, alias, dryRun, applied, from, to, unchanged
+     */
+    public function setDescription(array $args, bool $dryRun): array
+    {
+        $object = $this->allow($args);
+        $alias  = is_string($args['alias'] ?? null) ? trim($args['alias']) : '';
+        if ('' === $alias) {
+            throw new FieldQueryException('"alias" is required.', 400);
+        }
+        $field = $this->fieldModel->getRepository()->findOneBy(['object' => FieldReader::OBJECTS[$object], 'alias' => $alias]);
+        if (!$field instanceof LeadField) {
+            throw new FieldQueryException("No {$object} field with alias \"{$alias}\".", 404);
+        }
+        $to = is_string($args['description'] ?? null) ? trim($args['description']) : '';
+        if ('' === $to || mb_strlen($to) > 1000) {
+            throw new FieldQueryException('"description" must be a non-empty string up to 1000 characters.', 422);
+        }
+        $from      = trim((string) $this->descriptions->get((string) $field->getObject(), '', $alias));
+        $unchanged = $from === $to;
+        if (!$dryRun && !$unchanged) {
+            $this->descriptions->upsert((string) $field->getObject(), '', $alias, $to);
+            try {
+                $this->auditLog->writeToLog([
+                    'bundle'    => 'lead',
+                    'object'    => 'field',
+                    'objectId'  => (int) $field->getId(),
+                    'action'    => 'update',
+                    'details'   => ['mcp' => 'fields_set_description', 'object' => $object, 'alias' => $alias, 'changes' => ['description']],
+                    'ipAddress' => '',
+                ]);
+            } catch (\Throwable) {
+                // the audit is best effort: the saved description must still be reported
+            }
+        }
+
+        return ['object' => $object, 'alias' => $alias, 'dryRun' => $dryRun, 'applied' => !$dryRun && !$unchanged, 'from' => $from, 'to' => $to, 'unchanged' => $unchanged];
+    }
+
     private string $lastViolation = '';
 
     /**
