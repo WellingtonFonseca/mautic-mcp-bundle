@@ -7,7 +7,7 @@ grupo: Campos
 menu: Aplicar definição de campos
 ---
 
-Cria os campos de uma definição (`definition.fields`, exportada por `GET .../definition`) que ainda não existem. `object` é `contact` ou `company`. Só adição: nunca altera, reordena nem apaga campo existente; alias em uso, reservado ou malformado é recusado, nunca renomeado. `columnPending` lista campos cuja coluna será criada depois, em segundo plano. `dryRun` é true por padrão: não grava e devolve o bloco `confirmation` (confirme em `POST /api/confirmations/{key}`).
+Cria os campos de uma definição (`definition.fields`, exportada por `GET .../definition`) que ainda não existem. `object` é `contact` ou `company`. Só adição: nunca altera, reordena nem apaga campo existente; alias em uso, reservado ou malformado é recusado, nunca renomeado. `columnPending` lista campos cuja coluna será criada depois, em segundo plano. `descriptions` (`{alias: texto}`, opcional) completa a descrição de campo novo; campo novo sem descrição recusa a aplicação inteira (`missingDescription`). Em campo existente a descrição da definição só é copiada se ele não tiver nenhuma (`descriptionCopied`); senão fica `descriptionKept`; acima de 1000 caracteres vai para `invalid` e nada é gravado. `dryRun` é true por padrão: não grava e devolve o bloco `confirmation` (confirme em `POST /api/confirmations/{key}`).
 
 :::meta
 **Login:** OAuth2 · permissão de editar campos (lead:fields:full)
