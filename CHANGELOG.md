@@ -9,6 +9,8 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 - Nova rota REST somente leitura GET /api/mcp/fields/types: lista os tipos de campo personalizado (alias, nome traduzido e chaves de properties) e os tipos que usam lista. Exige a permissão de ver campos
 - Novas ferramentas MCP somente leitura: fields_usage (lista os segmentos que usam um campo de contato ou empresa; sem a permissão de ver segmentos de outros, devolve só a contagem) e fields_get_definition (exporta a definição dos campos em JSON, com definitionVersion; por padrão todos os não fixos, ou só os aliases pedidos). Exigem a permissão de ver campos
 - Novas rotas REST somente leitura GET /api/mcp/fields/{object}/{alias}/usage e GET /api/mcp/fields/{object}/definition (object: contact ou company; na definição, ?aliases=a,b exporta só esses). Exigem a permissão de ver campos
+- Novas ferramentas MCP de escrita só de adição para campos personalizados: fields_apply_definition (cria os campos de uma definição exportada por fields_get_definition que ainda não existem) e fields_create (cria um campo). Nunca alteram, reordenam nem apagam um campo existente; alias já usado, reservado ou malformado é recusado, nunca renomeado; campo cuja coluna ainda será criada em segundo plano vem em columnPending. dryRun é true por padrão e devolve um bloco confirmation para confirm_action. Exigem a permissão de editar campos
+- Novas rotas REST POST /api/mcp/fields/{object}/definition/apply e POST /api/mcp/fields/{object}/create (object: contact ou company; dryRun true por padrão, com bloco confirmation). Exigem a permissão de editar campos
 
 ## 2026-12-02
 <!-- v0.27.0 -->
