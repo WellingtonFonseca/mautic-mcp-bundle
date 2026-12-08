@@ -1,7 +1,7 @@
 {#
   Chaves de confirmação: the dryRun keys of the MCP (table mcp_confirmations). A user sees their own keys, an admin everyone's (the user filter is
   admin only). Same page structure as the n8n Disparos screen: a GET filter form, the table, core's pagination. The only action is Descartar
-  (a POST form with a CSRF token, same as answering "não"): a key is never applied here. Status uses core's .label; Descartar is the badge system's icon badge.
+  (an ajax POST after core's confirmation modal, same as answering "não"): a key is never applied here. Status uses core's .label; Descartar is the badge system's icon badge.
   The rows are arrays (Service/Confirmation/ConfirmationLister), dates already in the system time zone.
 #}
 {% set isIndex = 'index' == tmpl ? true : false %}
@@ -75,13 +75,12 @@
                 {% for item in items %}
                     <tr>
                         <td>
-                            {# The red icon badge of the badge system (Assets/css/badges.css): opens on hover and shows its word; a click, after the confirm, posts the form. #}
-                            <form method="post" action="{{ path('mautic_mcp_confirmations_discard', {'key': item.key}) }}">
-                                <input type="hidden" name="_token" value="{{ csrf_token(csrfId) }}">
-                                <span class="mp-badge badge-icon badge-sm badge-red" role="button" tabindex="0" style="cursor: pointer;" title="{{ 'mautic.mcp.confirmations.discard'|trans }}" aria-label="{{ 'mautic.mcp.confirmations.discard'|trans }}"
-                                      onclick="if (confirm('{{ 'mautic.mcp.confirmations.discard.confirm'|trans|e('js') }}')) { this.closest('form').submit(); }"
-                                      onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }"><i class="ri-delete-bin-line" aria-hidden="true"></i><span class="badge-text">{{ 'mautic.mcp.confirmations.discard'|trans }}</span></span>
-                            </form>
+                            {# The red icon badge of the badge system (Assets/css/badges.css): opens on hover and shows its word. A click opens core's confirmation modal (the one of "delete contact"); Confirm posts to the discard URL by ajax (Mautic.executeAction). #}
+                            <a href="{{ path('mautic_mcp_confirmations_discard', {'key': item.key}) }}" class="mp-badge badge-icon badge-sm badge-red" data-toggle="confirmation"
+                               data-message="{{ 'mautic.mcp.confirmations.discard.confirm'|trans({'%key%': item.key}) }}"
+                               data-confirm-text="{{ 'mautic.mcp.confirmations.discard'|trans }}" data-confirm-callback="executeAction"
+                               data-cancel-text="{{ 'mautic.core.form.cancel'|trans }}" data-cancel-callback="dismissConfirmation"
+                               title="{{ 'mautic.mcp.confirmations.discard'|trans }}" aria-label="{{ 'mautic.mcp.confirmations.discard'|trans }}"><i class="ri-delete-bin-line" aria-hidden="true"></i><span class="badge-text">{{ 'mautic.mcp.confirmations.discard'|trans }}</span></a>
                         </td>
                         <td><code>{{ item.key }}</code></td>
                         <td>{{ item.tool }}</td>

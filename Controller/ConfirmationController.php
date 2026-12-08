@@ -8,11 +8,8 @@ use Mautic\CoreBundle\Controller\CommonController;
 use Mautic\CoreBundle\Helper\CoreParametersHelper;
 use Mautic\CoreBundle\Service\FlashBag;
 use MauticPlugin\MauticMcpBundle\Service\Confirmation\ConfirmationLister;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Security\Csrf\CsrfToken;
-use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
 /**
  * Admin menu > Chaves de confirmação: the dryRun confirmation keys. Each user sees their own keys, an admin everyone's. The only action is
@@ -20,8 +17,6 @@ use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
  */
 class ConfirmationController extends CommonController
 {
-    public const CSRF_ID = 'mcp_confirmation_discard';
-
     private const SESSION_VAR   = 'mcp.confirmations';
     private const DEFAULT_LIMIT = 30;
 
@@ -72,7 +67,6 @@ class ConfirmationController extends CommonController
                 'lookup'      => $lookup,
                 'users'       => $admin ? $lister->users() : [],
                 'tmpl'        => $request->get('tmpl', 'index'),
-                'csrfId'      => self::CSRF_ID,
             ],
             'contentTemplate' => '@MauticMcp/Confirmation/list.html.twig',
             'passthroughVars' => [
@@ -83,14 +77,25 @@ class ConfirmationController extends CommonController
         ]);
     }
 
-    public function discardAction(Request $request, ConfirmationLister $lister, CsrfTokenManagerInterface $csrf, string $key): Response
+    /** Ajax only: core's confirmation modal posts here with the CSRF header core adds to every ajax request (a plain cross-site form post is refused). */
+    public function discardAction(Request $request, ConfirmationLister $lister, string $key): Response
     {
-        if (!$csrf->isTokenValid(new CsrfToken(self::CSRF_ID, (string) $request->request->get('_token')))) {
+        if (!$request->isXmlHttpRequest()) {
             return $this->accessDenied();
         }
         $deleted = $lister->discard($key, (int) $this->user->getId(), $this->user->isAdmin());
-        $this->addFlashMessage($deleted ? 'mautic.mcp.confirmations.discarded' : 'mautic.mcp.confirmations.not_found', [], $deleted ? FlashBag::LEVEL_NOTICE : FlashBag::LEVEL_ERROR);
 
-        return new RedirectResponse($this->generateUrl('mautic_mcp_confirmations_index'));
+        return $this->postActionRedirect([
+            'returnUrl'       => $this->generateUrl('mautic_mcp_confirmations_index'),
+            'contentTemplate' => self::class.'::indexAction',
+            'passthroughVars' => [
+                'activeLink'    => '#mautic_mcp_confirmations_index',
+                'mauticContent' => 'mcpConfirmations',
+            ],
+            'flashes' => [[
+                'type' => $deleted ? FlashBag::LEVEL_NOTICE : FlashBag::LEVEL_ERROR,
+                'msg'  => $deleted ? 'mautic.mcp.confirmations.discarded' : 'mautic.mcp.confirmations.not_found',
+            ]],
+        ]);
     }
 }
