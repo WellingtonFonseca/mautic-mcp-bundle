@@ -3,6 +3,7 @@
 Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD" e uma linha "- " por mudança (a tela do plugin lê este arquivo).
 
 ## 2026-12-08
+<!-- v0.39.0 -->
 - Campos de objeto personalizado: a janela do campo ganha o campo Descrição, que explica o significado do campo para a IA. É obrigatória em campo novo e opcional em campo existente.
 - API REST de objetos personalizados: cada campo aceita a chave description em POST /api/customobjects e em PUT .../definition (campo novo sem descrição dá erro 422) e no corpo de PATCH .../fields/{alias} (sem a chave mantém o texto; vazia apaga). Com dryRun, a descrição só é gravada quando a confirmação é aceita.
 
