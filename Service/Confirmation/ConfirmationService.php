@@ -13,7 +13,7 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
 
 /**
  * The confirmation keys of the dryRun flow: a write tool (or REST route) that ran as dryRun stores its arguments under a random UUID; the user
- * answers "sim" (apply) or "não" (discard) for that key. A key is valid 7 days, for one user (and one OAuth client when there is one), and is
+ * answers "sim" (apply) or "não" (discard) for that key. A key is valid 7 days, for one user (any OAuth client of that user; the client is stored for display), and is
  * deleted only after the apply succeeded (it is claimed before applying and put back when the apply fails or is blocked). The stored arguments are encrypted (they can hold passwords).
  */
 class ConfirmationService
@@ -79,7 +79,7 @@ class ConfirmationService
     }
 
     /**
-     * The row of the key for the current user (and client), still valid. Anything else gives the same error, so a key cannot be probed.
+     * The row of the key for the current user (from any OAuth client), still valid. Anything else gives the same error, so a key cannot be probed.
      *
      * @return array{id: string, tool: string, args: array<string, mixed>, fingerprint: string, channel: string, expiresAt: string, row: array<string, mixed>}
      */
@@ -89,8 +89,7 @@ class ConfirmationService
             ? $this->db->fetchAssociative('SELECT * FROM '.$this->table().' WHERE id = ? AND expires_at > ?', [$key, $this->nowSql()])
             : false;
 
-        $clientId = $this->clientId();
-        if (!is_array($row) || (int) $row['user_id'] !== $this->userId() || ($row['client_id'] ?? null) !== $clientId) {
+        if (!is_array($row) || (int) $row['user_id'] !== $this->userId()) {
             throw new ConfirmationException();
         }
         $args = $this->encryption->decrypt((string) $row['args']);

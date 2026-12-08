@@ -9,7 +9,7 @@ description: How to apply a write tool's dryRun report: show it with its confirm
 A write tool (access_*, settings_apply, custom_objects_*) answered a dryRun with a `confirmation` block `{key, expiresAt}`. Use this flow to apply or discard that simulation. Other recipes point here at their "apply" step.
 
 ## You need
-- The dryRun report and its `confirmation.key` (a UUID, valid 7 days, only for the same user and OAuth client).
+- The dryRun report and its `confirmation.key` (a UUID, valid 7 days, only for the same user, from any OAuth client).
 - The user's answer. It comes in a LATER message: you do not need to remember anything, the key carries the simulation.
 
 ## Steps

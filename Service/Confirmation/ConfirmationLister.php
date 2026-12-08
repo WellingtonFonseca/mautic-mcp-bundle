@@ -30,7 +30,7 @@ class ConfirmationLister
     /**
      * @param int|null $userId           only the keys of this user; null = everyone's
      * @param string   $search           part of the key; '' = no filter
-     * @param bool     $answerableCheck  adds "answerableHere" (the key would answer for the current user and OAuth client; false for an expired key)
+     * @param bool     $answerableCheck  adds "answerableHere" (the key would answer for the current user, from any OAuth client; false for an expired key)
      *
      * @return array{items: list<array<string, mixed>>, total: int, page: int, limit: int}
      */
@@ -188,7 +188,7 @@ class ConfirmationLister
             'status'    => $pending ? self::STATUS_PENDING : self::STATUS_EXPIRED,
         ];
         if (null !== $here) {
-            $item['answerableHere'] = $pending && (int) $row['user_id'] === $here['userId'] && ($row['client_id'] ?? null) === $here['clientId'];
+            $item['answerableHere'] = $pending && (int) $row['user_id'] === $here['userId'];
         }
 
         return $item;

@@ -10,7 +10,7 @@ use Mautic\CoreBundle\Helper\CacheStorageHelper;
 use MauticPlugin\MauticMcpBundle\Exception\RegistrationException;
 
 /**
- * Dynamic client registration (RFC 7591) for MCP clients. Creates a core OAuth2 client with the grants authorization_code and
+ * Dynamic client registration (RFC 7591) for MCP clients. Reuses the client of an earlier registration with the same name and redirect URIs, else creates a core OAuth2 client with the grants authorization_code and
  * refresh_token only (never client_credentials) and no role (the role comes from the user who logs in). Each client created here is
  * marked in the plugin table `mcp_oauth_client`, created on first use (the plugin has no migrations), so PkceSubscriber can require PKCE
  * for it while hand-made clients (e.g. n8n) stay untouched.
@@ -94,6 +94,11 @@ class ClientRegistrar
         // DDL first: it commits implicitly in MySQL, so it must not run inside the transaction below.
         $this->ensureTable();
 
+        $client = $this->findExisting('MCP · '.$clientName, $redirectUris);
+        if (null !== $client) {
+            return $this->response($client, $clientName, $redirectUris, $grants, $authMethod);
+        }
+
         $client = new Client();
         $client->setName('MCP · '.$clientName);
         $client->setRedirectUris($redirectUris);
@@ -113,6 +118,43 @@ class ClientRegistrar
             throw $e;
         }
 
+        return $this->response($client, $clientName, $redirectUris, $grants, $authMethod);
+    }
+
+    /**
+     * A client made by a previous registration with the same name and the same redirect URIs (any order), so a client that registers again
+     * (new AI session) keeps its client_id and its confirmation keys. Only registered clients match, never hand-made ones (e.g. n8n).
+     *
+     * @param string[] $redirectUris
+     */
+    private function findExisting(string $name, array $redirectUris): ?Client
+    {
+        $connection = $this->em->getConnection();
+        $ids        = $connection->fetchFirstColumn('SELECT client_id FROM '.$this->table().' ORDER BY client_id');
+        if ([] === $ids) {
+            return null;
+        }
+        $wanted = $redirectUris;
+        sort($wanted);
+        foreach ($this->em->getRepository(Client::class)->findBy(['id' => $ids, 'name' => $name], ['id' => 'ASC']) as $candidate) {
+            $have = array_values(array_unique((array) $candidate->getRedirectUris()));
+            sort($have);
+            if ($have === $wanted) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param string[] $redirectUris
+     * @param string[] $grants
+     *
+     * @return array<string, mixed>
+     */
+    private function response(Client $client, string $clientName, array $redirectUris, array $grants, string $authMethod): array
+    {
         return [
             'client_id'                  => $client->getPublicId(),
             'client_secret'              => $client->getSecret(),
