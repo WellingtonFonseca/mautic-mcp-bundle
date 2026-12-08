@@ -57,6 +57,33 @@ class CustomObjectDescriptionWriter
         }
     }
 
+    /**
+     * @return array{id: int, createdBy: ?int}|null the Custom Object with that alias; null when it does not exist (or the plugin tables are absent)
+     */
+    public function findObject(string $objectAlias): ?array
+    {
+        try {
+            $row = $this->db->fetchAssociative(sprintf('SELECT id, created_by FROM %scustom_object WHERE alias = :a', $this->tablePrefix ?? ''), ['a' => $objectAlias]);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return false === $row ? null : ['id' => (int) $row['id'], 'createdBy' => null === $row['created_by'] ? null : (int) $row['created_by']];
+    }
+
+    public function fieldExists(string $objectAlias, string $fieldAlias): bool
+    {
+        return (bool) $this->db->fetchOne(
+            sprintf('SELECT 1 FROM %1$scustom_field f JOIN %1$scustom_object o ON o.id = f.custom_object_id WHERE o.alias = :o AND f.alias = :f', $this->tablePrefix ?? ''),
+            ['o' => $objectAlias, 'f' => $fieldAlias]
+        );
+    }
+
+    public function read(string $objectAlias, string $fieldAlias): string
+    {
+        return trim((string) $this->store->get('custom_object', $objectAlias, $fieldAlias));
+    }
+
     public function write(string $objectAlias, string $fieldAlias, string $text): void
     {
         $this->store->upsert('custom_object', $objectAlias, $fieldAlias, $text);

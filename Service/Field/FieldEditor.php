@@ -12,6 +12,7 @@ use Mautic\LeadBundle\Entity\Lead;
 use Mautic\LeadBundle\Entity\LeadField;
 use Mautic\LeadBundle\Model\FieldModel;
 use MauticPlugin\MauticMcpBundle\Exception\FieldQueryException;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\CustomObjectDescriptionWriter;
 use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionPending;
 use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionStore;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -54,6 +55,7 @@ class FieldEditor
         private EntityManagerInterface $em,
         private FieldDescriptionStore $descriptions,
         private FieldDescriptionPending $pending,
+        private ?CustomObjectDescriptionWriter $customObjectDescriptions = null,
     ) {
     }
 
@@ -146,6 +148,9 @@ class FieldEditor
      */
     public function setDescription(array $args, bool $dryRun): array
     {
+        if ('custom_object' === ($args['object'] ?? null)) {
+            return $this->setCustomObjectDescription($args, $dryRun);
+        }
         $object = $this->allow($args);
         $alias  = is_string($args['alias'] ?? null) ? trim($args['alias']) : '';
         if ('' === $alias) {
@@ -178,6 +183,63 @@ class FieldEditor
         }
 
         return ['object' => $object, 'alias' => $alias, 'dryRun' => $dryRun, 'applied' => !$dryRun && !$unchanged, 'from' => $from, 'to' => $to, 'unchanged' => $unchanged];
+    }
+
+    /**
+     * The "custom_object" case of setDescription: the field lives in the Custom Objects plugin; only its glossary text is written.
+     * Needs the edit permission of that Custom Object (custom_objects:custom_objects:editown/editother), like the definition edit route.
+     *
+     * @param array<string, mixed> $args object=custom_object, customObject, alias, description
+     *
+     * @return array<string, mixed>
+     */
+    private function setCustomObjectDescription(array $args, bool $dryRun): array
+    {
+        $coAlias = is_string($args['customObject'] ?? null) ? trim($args['customObject']) : '';
+        $alias   = is_string($args['alias'] ?? null) ? trim($args['alias']) : '';
+        if (!$this->security->isGranted('custom_objects:custom_objects:view')) {
+            throw new FieldQueryException('Permission denied: custom_objects:custom_objects:view is required.', 403);
+        }
+        if ('' === $coAlias || '' === $alias) {
+            throw new FieldQueryException('"customObject" (the Custom Object alias) and "alias" (the field alias) are required for object=custom_object.', 400);
+        }
+        $writer = $this->customObjectDescriptions;
+        if (null === $writer || !class_exists('MauticPlugin\\CustomObjectsBundle\\CustomObjectsBundle')) {
+            throw new FieldQueryException('The Custom Objects plugin is not installed or not enabled: object=custom_object is unavailable.', 409);
+        }
+        $co = $writer->findObject($coAlias);
+        if (null === $co) {
+            throw new FieldQueryException("No Custom Object with alias \"{$coAlias}\".", 404);
+        }
+        if (!$this->security->hasEntityAccess('custom_objects:custom_objects:editown', 'custom_objects:custom_objects:editother', $co['createdBy'])) {
+            throw new FieldQueryException('Permission denied: edit permission on this Custom Object is required.', 403);
+        }
+        if (!$writer->fieldExists($coAlias, $alias)) {
+            throw new FieldQueryException("No field with alias \"{$alias}\" in Custom Object \"{$coAlias}\".", 404);
+        }
+        $to = is_string($args['description'] ?? null) ? trim($args['description']) : '';
+        if ('' === $to || mb_strlen($to) > 1000) {
+            throw new FieldQueryException('"description" must be a non-empty string up to 1000 characters.', 422);
+        }
+        $from      = $writer->read($coAlias, $alias);
+        $unchanged = $from === $to;
+        if (!$dryRun && !$unchanged) {
+            $writer->write($coAlias, $alias, $to);
+            try {
+                $this->auditLog->writeToLog([
+                    'bundle'    => 'customObjects',
+                    'object'    => 'customObject',
+                    'objectId'  => $co['id'],
+                    'action'    => 'update',
+                    'details'   => ['mcp' => 'fields_set_description', 'customObject' => $coAlias, 'alias' => $alias, 'changes' => ['description']],
+                    'ipAddress' => '',
+                ]);
+            } catch (\Throwable) {
+                // the audit is best effort: the saved description must still be reported
+            }
+        }
+
+        return ['object' => 'custom_object', 'customObject' => $coAlias, 'alias' => $alias, 'dryRun' => $dryRun, 'applied' => !$dryRun && !$unchanged, 'from' => $from, 'to' => $to, 'unchanged' => $unchanged];
     }
 
     private string $lastViolation = '';

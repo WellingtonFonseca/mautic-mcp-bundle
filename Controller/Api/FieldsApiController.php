@@ -90,6 +90,14 @@ class FieldsApiController extends AbstractController
         return $bad ?? $this->editWrite('fields_set_description', ['object' => $object, 'alias' => $alias, 'description' => $body['description'] ?? null], $body['dryRun'] ?? true, fn (array $a, bool $d): array => $this->editor->setDescription($a, $d));
     }
 
+    public function customObjectDescriptionAction(Request $request, string $customObject, string $alias): JsonResponse
+    {
+        $body = $this->body($request);
+        $bad  = $this->unknownKeys($body, ['description', 'dryRun']);
+
+        return $bad ?? $this->editWrite('fields_set_description', ['object' => 'custom_object', 'customObject' => $customObject, 'alias' => $alias, 'description' => $body['description'] ?? null], $body['dryRun'] ?? true, fn (array $a, bool $d): array => $this->editor->setDescription($a, $d));
+    }
+
     public function deleteAction(Request $request, string $object, string $alias): JsonResponse
     {
         $body = $this->body($request);
