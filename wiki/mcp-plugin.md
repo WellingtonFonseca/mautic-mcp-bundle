@@ -85,3 +85,8 @@ The three other plugins have a copy of this tab with their own prefix (../wiki/p
 - Keys last 7 days; `mautic:mcp:confirmations:purge` deletes expired ones.
 - Unknown, expired and foreign keys give the same 404 (no hint of existence).
 - A new write tool needs a runner entry (`RestConfirmationRunner` for REST), or its key cannot be applied.
+
+## Custom Object field description
+- The Custom Objects plugin is untouched (Plan A): the modal textarea comes from a form type extension; its JS copies panel inputs by id suffix.
+- REST: the plugin editor refuses unknown keys and the importer ignores them. `description` is validated and stripped on `kernel.request`, then written after the real save (PATCH: on the successful response; PUT definition: for existing fields too, the importer saves nothing for them).
+- A dry-run PATCH keeps the text in its confirmation key; "sim" on `/api/confirmations` writes it.
