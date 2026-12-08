@@ -75,7 +75,7 @@
                 {% for item in items %}
                     <tr>
                         <td>
-                            {# The options menu of the lists (core's list_actions markup, written out because that helper only knows edit/clone/delete routes of an object): Excluir opens core's confirmation modal, the one of "delete contact"; Assets/js/confirmations.js keeps it open with the spinner until the discard answers. #}
+                            {# The options menu of the lists (core's list_actions markup, written out because that helper only knows edit/clone/delete routes of an object): Excluir (class "danger": core's red hover, as in the contact list) opens core's confirmation modal, the one of "delete contact"; Assets/js/confirmations.js keeps it open with the spinner until the discard answers. #}
                             <div class="input-group input-group-sm">
                                 <div class="ml-xs">
                                     {% include '@MauticCore/Helper/button.html.twig' with {
@@ -96,7 +96,7 @@
                                     } %}
                                     <ul class="pull-left page-list-actions dropdown-menu" role="menu">
                                         <li>
-                                            <a href="{{ path('mautic_mcp_confirmations_discard', {'key': item.key}) }}" data-toggle="confirmation"
+                                            <a class="danger" href="{{ path('mautic_mcp_confirmations_discard', {'key': item.key}) }}" data-toggle="confirmation"
                                                data-message="{{ 'mautic.mcp.confirmations.discard.confirm'|trans({'%key%': item.key}) }}"
                                                data-confirm-text="{{ 'mautic.core.form.delete'|trans }}" data-confirm-callback="mcpConfirmationDiscard"
                                                data-cancel-text="{{ 'mautic.core.form.cancel'|trans }}" data-cancel-callback="dismissConfirmation">
