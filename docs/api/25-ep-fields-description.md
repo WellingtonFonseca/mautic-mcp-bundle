@@ -7,7 +7,7 @@ grupo: Campos
 menu: Descrição de um campo
 ---
 
-Define ou substitui a descrição (glossário de IA) de UM campo existente. `object` é `contact` ou `company`; campo fixo também vale. Corpo: `description` (1 a 1000 caracteres) e `dryRun` (true por padrão: não grava e devolve o bloco `confirmation`; confirme em `POST /api/confirmations/{key}`).
+Define ou substitui a descrição (glossário de IA) de UM campo existente. `object` é `contact` ou `company`; campo fixo também vale. Para um campo de Objeto Personalizado use `PATCH /api/mcp/custom-objects/{customObject}/fields/{alias}/description` (`{customObject}` é o alias do objeto; só o texto da descrição é gravado, nunca a definição; exige o plugin Custom Objects, senão 409; exige permissão de ver e de editar esse objeto, senão 403; só aceita `description` e `dryRun`). Corpo: `description` (1 a 1000 caracteres) e `dryRun` (true por padrão: não grava e devolve o bloco `confirmation`; confirme em `POST /api/confirmations/{key}`).
 
 :::meta
 **Login:** OAuth2 · permissão de editar campos (lead:fields:full)
