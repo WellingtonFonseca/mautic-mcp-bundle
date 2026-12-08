@@ -234,6 +234,10 @@ class CustomObjectDescriptionSubscriber implements EventSubscriberInterface
     /**
      * Moves the "Descrição" row of the Custom Object field modal (loaded by ajax, so it is watched for) into the General tab below the
      * Label row, adds its help line and styles it with core's own form classes (so the dark theme follows).
+     *
+     * It also closes that modal on Cancel by itself: the Custom Objects JS binds Cancel only to the first load, so after a save that
+     * fails validation (e.g. the required "Descrição") the re-rendered Cancel falls back to core's ajax cancel URL, which does not exist
+     * for the field (404 -> "Não foi possível processar sua solicitação"). The capture listener does what the plugin's own Cancel does.
      */
     public static function script(): string
     {
@@ -250,6 +254,12 @@ class CustomObjectDescriptionSubscriber implements EventSubscriberInterface
             .'$row.addClass("col-xs-12").wrap(\'<div class="row"><div class="col-md-6"><div class="row"></div></div></div>\');'
             .'$row.parent().parent().parent().insertAfter($label);'
             .'}'
+            .'document.addEventListener("click",function(e){'
+            .'var b=e.target.closest?e.target.closest("#objectFieldModal button.btn-cancel"):null;'
+            .'if(!b){return;}'
+            .'e.preventDefault();e.stopPropagation();'
+            .'mQuery("#objectFieldModal").modal("hide");'
+            .'},true);'
             .'new MutationObserver(move).observe(document.body,{childList:true,subtree:true});'
             .'})();';
     }
