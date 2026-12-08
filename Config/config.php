@@ -94,6 +94,7 @@ $mcpConfirmationRoutes = (static function (): array {
     $key = ['key' => '[0-9a-fA-F-]{36}'];
 
     return [
+        'mautic_mcp_api_confirmations_list'  => ['path' => '/mcp/confirmations', 'controller' => $c.'listAction', 'method' => 'GET'],
         'mautic_mcp_api_confirmation_show'   => ['path' => '/confirmations/{key}', 'controller' => $c.'showAction', 'method' => 'GET', 'requirements' => $key],
         'mautic_mcp_api_confirmation_answer' => ['path' => '/confirmations/{key}', 'controller' => $c.'answerAction', 'method' => 'POST', 'requirements' => $key],
     ];
@@ -122,6 +123,20 @@ return [
                 'method'     => ['POST', 'GET', 'DELETE'],
             ],
         ], $mcpAccessRoutes, $mcpSegmentRoutes, $mcpCampaignRoutes, $mcpPatchesRoutes, $mcpSettingsRoutes, $mcpFieldRoutes, $mcpConfirmationRoutes, $mcpGlossaryRoutes),
+        'main' => [
+            'mautic_mcp_confirmations_index' => [
+                'path'       => '/mcp/confirmations/{page}',
+                'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\ConfirmationController::indexAction',
+                'defaults'   => ['page' => 1],
+                'requirements' => ['page' => '\\d+'],
+            ],
+            'mautic_mcp_confirmations_discard' => [
+                'path'       => '/mcp/confirmations/discard/{key}',
+                'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\ConfirmationController::discardAction',
+                'method'     => 'POST',
+                'requirements' => ['key' => '[0-9a-fA-F-]{36}'],
+            ],
+        ],
         'public' => [
             'mautic_mcp_oauth_protected_resource' => [
                 'path'       => '/.well-known/oauth-protected-resource',
@@ -142,6 +157,15 @@ return [
                 'path'       => '/oauth/mcp/register',
                 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\OAuthRegisterController::registerAction',
                 'method'     => ['POST', 'OPTIONS'],
+            ],
+        ],
+    ],
+    'menu'        => [
+        'admin' => [
+            'mautic.mcp.confirmations.menu.index' => [
+                'route'     => 'mautic_mcp_confirmations_index',
+                'iconClass' => 'ri-key-2-line',
+                'priority'  => 5,
             ],
         ],
     ],

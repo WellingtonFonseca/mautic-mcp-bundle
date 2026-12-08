@@ -1,0 +1,110 @@
+{#
+  Chaves de confirmação: the dryRun keys of the MCP (table mcp_confirmations). A user sees their own keys, an admin everyone's (the user filter is
+  admin only). Same page structure as the n8n Disparos screen: a GET filter form, the table, core's pagination. The only action is Descartar
+  (a POST form with a CSRF token, same as answering "não"): a key is never applied here. Status uses core's .label (no plugin CSS).
+  The rows are arrays (Service/Confirmation/ConfirmationLister), dates already in the system time zone.
+#}
+{% set isIndex = 'index' == tmpl ? true : false %}
+{% set tmpl = 'list' %}
+{% extends isIndex ? '@MauticCore/Default/content.html.twig' : '@MauticCore/Default/raw_output.html.twig' %}
+
+{% block mauticContent %}mcpConfirmations{% endblock %}
+
+{% block headerTitle %}{{ 'mautic.mcp.confirmations.header'|trans }}{% endblock %}
+
+{% block content %}
+    {% if isIndex %}
+    <div id="page-list-wrapper" class="panel panel-default">
+        <form method="get" action="{{ path('mautic_mcp_confirmations_index') }}" style="padding: 15px 15px 0;">
+            <div class="row">
+                <div class="col-md-{{ isAdmin ? 5 : 8 }}">
+                    <div class="form-group">
+                        <label class="control-label" for="mcp-confirmations-key">{{ 'mautic.mcp.confirmations.filter.key'|trans }}</label>
+                        <input type="text" id="mcp-confirmations-key" name="key" value="{{ filters.key }}" class="form-control" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off">
+                    </div>
+                </div>
+                {% if isAdmin %}
+                <div class="col-md-4">
+                    <div class="form-group">
+                        <label class="control-label" for="mcp-confirmations-user">{{ 'mautic.mcp.confirmations.filter.user'|trans }}</label>
+                        <select id="mcp-confirmations-user" name="user" class="form-control">
+                            <option value="">{{ 'mautic.mcp.confirmations.filter.all'|trans }}</option>
+                            {% for id, name in users %}
+                                <option value="{{ id }}"{{ filters.user is same as(id) ? ' selected' : '' }}>{{ name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            <div class="form-group">
+                <button type="submit" class="btn btn-primary"><i class="ri-filter-line"></i> {{ 'mautic.mcp.confirmations.filter.apply'|trans }}</button>
+                {% if hasFilters %}
+                    <a href="{{ path('mautic_mcp_confirmations_index') }}" class="btn btn-ghost">{{ 'mautic.mcp.confirmations.filter.clear'|trans }}</a>
+                {% endif %}
+            </div>
+        </form>
+        {% if lookup == 'missing' %}
+            <div class="alert alert-warning" style="margin: 0 15px 10px;">{{ (isAdmin ? 'mautic.mcp.confirmations.lookup.missing_admin' : 'mautic.mcp.confirmations.lookup.missing')|trans }}</div>
+        {% endif %}
+        <div class="page-list">
+            {{ block('listContent') }}
+        </div>
+    </div>
+    {% else %}
+        {{ block('listContent') }}
+    {% endif %}
+{% endblock %}
+
+{% block listContent %}
+    {% if items is defined and items is not empty %}
+        <div class="table-responsive">
+            <table class="table table-hover" id="mcpConfirmationsTable">
+                <thead>
+                <tr>
+                    <th class="col-actions"></th>
+                    {% for column in ['key', 'tool', 'summary', 'user', 'client', 'channel', 'created', 'expires', 'status'] %}
+                        {{ include('@MauticCore/Helper/tableheader.html.twig', {
+                            'text': 'mautic.mcp.confirmations.column.' ~ column,
+                            'class': 'col-mcp-confirmation-' ~ column,
+                        }) }}
+                    {% endfor %}
+                </tr>
+                </thead>
+                <tbody>
+                {% for item in items %}
+                    <tr>
+                        <td>
+                            <form method="post" action="{{ path('mautic_mcp_confirmations_discard', {'key': item.key}) }}" onsubmit="return confirm('{{ 'mautic.mcp.confirmations.discard.confirm'|trans|e('js') }}');">
+                                <input type="hidden" name="_token" value="{{ csrf_token(csrfId) }}">
+                                <button type="submit" class="btn btn-ghost btn-sm" title="{{ 'mautic.mcp.confirmations.discard'|trans }}"><i class="ri-delete-bin-line"></i> {{ 'mautic.mcp.confirmations.discard'|trans }}</button>
+                            </form>
+                        </td>
+                        <td><code>{{ item.key }}</code></td>
+                        <td>{{ item.tool }}</td>
+                        <td>{{ item.summary }}</td>
+                        <td>{{ item.user }}</td>
+                        <td>{{ item.client ?? (item.clientId is null ? '-' : '#' ~ item.clientId) }}</td>
+                        <td>{{ item.channel }}</td>
+                        <td>{{ item.createdAt }}</td>
+                        <td>{{ item.expiresAt }}</td>
+                        <td><span class="label label-{{ item.status == 'pending' ? 'success' : 'default' }}">{{ ('mautic.mcp.confirmations.status.' ~ item.status)|trans }}</span></td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="panel-footer">
+            {{- include('@MauticCore/Helper/pagination.html.twig', {
+                'totalItems': totalItems,
+                'page': page,
+                'limit': limit,
+                'baseUrl': path('mautic_mcp_confirmations_index'),
+                'queryString': queryString,
+                'sessionVar': 'mcp.confirmations',
+            }) -}}
+        </div>
+    {% else %}
+        {{ include('@MauticCore/Helper/noresults.html.twig') }}
+    {% endif %}
+{% endblock %}

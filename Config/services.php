@@ -50,6 +50,11 @@ return function (ContainerConfigurator $configurator): void {
         ->arg('$accessTokens', service('fos_oauth_server.access_token_manager'))
         ->arg('$tablePrefix', '%mautic.db_table_prefix%');
 
+    $services->set(\MauticPlugin\MauticMcpBundle\Service\Confirmation\ConfirmationLister::class)
+        ->arg('$db', service('database_connection'))
+        ->arg('$encryption', service('mautic.helper.encryption'))
+        ->arg('$tablePrefix', '%mautic.db_table_prefix%');
+
     // confirm_action runs the other tools: it takes the registry as a closure (the registry holds it).
     $services->set(\MauticPlugin\MauticMcpBundle\Mcp\Tool\ConfirmActionTool::class)->arg('$registry', service_closure(ToolRegistry::class));
 

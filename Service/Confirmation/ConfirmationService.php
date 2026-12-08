@@ -246,7 +246,8 @@ class ConfirmationService
         return (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
     }
 
-    private function userId(): int
+    /** The id of the logged user (0 for none). */
+    public function userId(): int
     {
         $user = $this->tokens->getToken()?->getUser();
 
@@ -254,7 +255,7 @@ class ConfirmationService
     }
 
     /** The OAuth2 client of the bearer token; null for basic auth or a session. */
-    private function clientId(): ?string
+    public function clientId(): ?string
     {
         $token = $this->tokens->getToken();
         if (null === $token || !method_exists($token, 'getToken') || !is_string($raw = $token->getToken()) || '' === $raw) {
