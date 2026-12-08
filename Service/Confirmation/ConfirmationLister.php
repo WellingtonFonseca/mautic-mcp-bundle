@@ -46,6 +46,27 @@ class ConfirmationLister
         return ['items' => array_map(fn (array $row): array => $this->item($row, $answerableCheck), $rows), 'total' => $total, 'page' => $page, 'limit' => $limit];
     }
 
+    /** True for a full key (a UUID), as opposed to a part of one. */
+    public static function isFullKey(string $key): bool
+    {
+        return 1 === preg_match('/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/', $key);
+    }
+
+    /**
+     * The list for the REST route and the tool (answerableHere on); a full key also gets "lookup" (found or missing).
+     *
+     * @return array<string, mixed>
+     */
+    public function listWithLookup(?int $userId, string $key, int $page, int $limit, int $callerId, bool $admin): array
+    {
+        $result = $this->list($userId, $key, $page, $limit, true);
+        if (self::isFullKey($key)) {
+            $result['lookup'] = $this->lookup($key, $callerId, $admin, true);
+        }
+
+        return $result;
+    }
+
     /**
      * What a pasted key is for the caller: found (status pending|expired, of anyone for an admin) or missing. A non-admin cannot tell "missing" from "of another user".
      *

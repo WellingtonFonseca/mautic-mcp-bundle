@@ -51,10 +51,7 @@ class ConfirmationsListTool extends AbstractAccessTool
         }
         $key = is_string($args['key'] ?? null) ? $args['key'] : '';
 
-        $result = $this->lister->list((int) $user->getId(), $key, (int) ($args['page'] ?? 1), (int) ($args['limit'] ?? 30), true);
-        if (1 === preg_match('/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/', $key)) {
-            $result['lookup'] = $this->lister->lookup($key, (int) $user->getId(), false, true);
-        }
+        $result = $this->lister->listWithLookup((int) $user->getId(), $key, (int) ($args['page'] ?? 1), (int) ($args['limit'] ?? 30), (int) $user->getId(), false);
 
         return $this->ok($result);
     }

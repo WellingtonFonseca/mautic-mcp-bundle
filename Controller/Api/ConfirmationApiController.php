@@ -42,10 +42,7 @@ class ConfirmationApiController extends AbstractController
         $userId = $admin ? (is_numeric($user) ? (int) $user : null) : (int) $caller->getId();
         $key    = (string) $request->query->get('key', '');
 
-        $result = $this->lister->list($userId, $key, (int) $request->query->get('page', 1), (int) $request->query->get('limit', 30), true);
-        if (1 === preg_match('/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/', $key)) {
-            $result['lookup'] = $this->lister->lookup($key, (int) $caller->getId(), $admin, true);
-        }
+        $result = $this->lister->listWithLookup($userId, $key, (int) $request->query->get('page', 1), (int) $request->query->get('limit', 30), (int) $caller->getId(), $admin);
 
         return new JsonResponse($result);
     }

@@ -39,7 +39,7 @@ class ConfirmationController extends CommonController
 
         // A full pasted key that is not in the list says why (not there, or of another user).
         $lookup = null;
-        if (1 === preg_match('/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/', $search) && [] === $result['items']) {
+        if (ConfirmationLister::isFullKey($search) && [] === $result['items']) {
             $lookup = 'missing';
         }
 
