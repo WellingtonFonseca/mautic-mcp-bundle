@@ -16,7 +16,7 @@ use Symfony\Component\Form\FormEvents;
 
 /**
  * The "Descrição" of a Custom Object field, on the Custom Objects plugin's field form (loaded only when that plugin is installed: the type
- * is named by string). The field has two forms: the modal (a textarea; required on a new field, optional on an existing one) and the panel
+ * is named by string). The field has two forms: the modal (a textarea; required on a new and on an existing field) and the panel
  * of the object form (a hidden input per field, carried back by the modal's ajax save). The Custom Objects JS copies the panel's input to
  * the modal by its id suffix, so the same name "description" round-trips. The plugin is not touched.
  *
@@ -47,7 +47,7 @@ class CustomFieldDescriptionFormExtension extends AbstractTypeExtension
             if (null === $text && !$isNew && $field->getAlias() && $field->getCustomObject()) {
                 $text = $this->store->get('custom_object', (string) $field->getCustomObject()->getAlias(), (string) $field->getAlias());
             }
-            $common = ['mapped' => false, 'required' => !$isPanel && $isNew, 'trim' => true, 'data' => $text];
+            $common = ['mapped' => false, 'required' => !$isPanel, 'trim' => true, 'data' => $text];
             if ($isPanel) {
                 $event->getForm()->add('description', HiddenType::class, $common);
 
@@ -60,7 +60,7 @@ class CustomFieldDescriptionFormExtension extends AbstractTypeExtension
             ]);
         });
 
-        $builder->addEventListener(FormEvents::POST_SUBMIT, function (FormEvent $event): void {
+        $builder->addEventListener(FormEvents::POST_SUBMIT, function (FormEvent $event) use ($isPanel): void {
             $form  = $event->getForm();
             $field = $form->getData();
             if (!is_object($field) || !$form->has('description') || !$form->get('description')->isSubmitted()) {
@@ -68,8 +68,9 @@ class CustomFieldDescriptionFormExtension extends AbstractTypeExtension
             }
             $child = $form->get('description');
             $text  = trim((string) $child->getData());
-            if ('' === $text && null === $field->getId()) {
-                $child->addError(new FormError('Descrição é obrigatória em campos novos.'));
+            // The panel's hidden input has no visible error spot: an existing field only fails in the modal.
+            if ('' === $text && (!$isPanel || null === $field->getId())) {
+                $child->addError(new FormError('Descrição é obrigatória.'));
             } elseif (mb_strlen($text) > FieldDescriptionStore::MAX_LENGTH) {
                 $child->addError(new FormError('Descrição deve ter no máximo '.FieldDescriptionStore::MAX_LENGTH.' caracteres.'));
             } else {
