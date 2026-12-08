@@ -93,8 +93,9 @@ class ConfirmationController extends CommonController
                 'mauticContent' => 'mcpConfirmations',
             ],
             'flashes' => [[
-                'type' => $deleted ? FlashBag::LEVEL_NOTICE : FlashBag::LEVEL_ERROR,
-                'msg'  => $deleted ? 'mautic.mcp.confirmations.discarded' : 'mautic.mcp.confirmations.not_found',
+                'type'   => $deleted ? FlashBag::LEVEL_NOTICE : FlashBag::LEVEL_ERROR,
+                'domain' => 'messages',
+                'msg'    => $deleted ? 'mautic.mcp.confirmations.discarded' : 'mautic.mcp.confirmations.not_found',
             ]],
         ]);
     }

@@ -43,7 +43,9 @@ class ConfirmationLister
         $total            = (int) $this->db->fetchOne('SELECT COUNT(*) FROM '.$this->table().' c'.$where, $params);
         $rows             = $this->db->fetchAllAssociative($this->select().$where.' ORDER BY c.created_at DESC, c.id LIMIT '.$limit.' OFFSET '.(($page - 1) * $limit), $params);
 
-        return ['items' => array_map(fn (array $row): array => $this->item($row, $answerableCheck), $rows), 'total' => $total, 'page' => $page, 'limit' => $limit];
+        $here = $answerableCheck ? $this->here() : null;
+
+        return ['items' => array_map(fn (array $row): array => $this->item($row, $here), $rows), 'total' => $total, 'page' => $page, 'limit' => $limit];
     }
 
     /** True for a full key (a UUID), as opposed to a part of one. */
@@ -83,7 +85,7 @@ class ConfirmationLister
             return ['state' => 'missing'];
         }
 
-        return ['state' => 'found', 'item' => $this->item($row, $own && $answerableCheck)];
+        return ['state' => 'found', 'item' => $this->item($row, $own && $answerableCheck ? $this->here() : null)];
     }
 
     /** Deletes the key when it is the caller's (or the caller is an admin); true when a row was deleted. */
@@ -148,11 +150,22 @@ class ConfirmationLister
     }
 
     /**
+     * The caller's user and OAuth client, resolved once per request (clientId() queries the DB).
+     *
+     * @return array{userId: int, clientId: string|null}
+     */
+    private function here(): array
+    {
+        return ['userId' => $this->confirmations->userId(), 'clientId' => $this->confirmations->clientId()];
+    }
+
+    /**
      * @param array<string, mixed> $row
+     * @param array{userId: int, clientId: string|null}|null $here
      *
      * @return array<string, mixed>
      */
-    private function item(array $row, bool $answerableCheck): array
+    private function item(array $row, ?array $here): array
     {
         $utc     = new \DateTimeZone('UTC');
         $created = new \DateTimeImmutable((string) $row['created_at'], $utc);
@@ -174,8 +187,8 @@ class ConfirmationLister
             'expiresAt' => $expires->format(\DATE_ATOM),
             'status'    => $pending ? self::STATUS_PENDING : self::STATUS_EXPIRED,
         ];
-        if ($answerableCheck) {
-            $item['answerableHere'] = $pending && (int) $row['user_id'] === $this->confirmations->userId() && ($row['client_id'] ?? null) === $this->confirmations->clientId();
+        if (null !== $here) {
+            $item['answerableHere'] = $pending && (int) $row['user_id'] === $here['userId'] && ($row['client_id'] ?? null) === $here['clientId'];
         }
 
         return $item;
