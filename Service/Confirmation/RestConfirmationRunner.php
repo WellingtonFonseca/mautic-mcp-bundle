@@ -9,6 +9,7 @@ use MauticPlugin\MauticMcpBundle\Exception\ConfirmationException;
 use MauticPlugin\MauticMcpBundle\Mcp\ToolRegistry;
 use MauticPlugin\MauticMcpBundle\Service\Access\AccessRoleDefinition;
 use MauticPlugin\MauticMcpBundle\Service\Access\AccessUserDefinition;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\CustomObjectDescriptionWriter;
 use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsReplicator;
 use MauticPlugin\MauticMcpBundle\Service\Settings\SettingsWriter;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
@@ -46,6 +47,7 @@ class RestConfirmationRunner
         private AccessUserDefinition $users,
         private TokenStorageInterface $tokens,
         private \Closure $registry,
+        private ?CustomObjectDescriptionWriter $descriptions = null,
     ) {
     }
 
@@ -105,12 +107,29 @@ class RestConfirmationRunner
         if ('fields_delete' === $name && isset($args['alias'])) {
             $args['confirmAlias'] = $args['alias']; // the reviewed dry run, confirmed by key, is the confirmation fields_delete asks for
         }
+        // The Custom Object field "description" is not an argument of the tool: the route kept it beside the call (PATCH: "_description"; a
+        // definition: inside "customFields"). It is written here, after the real call, because the tool's own save never carries it.
+        $description = is_string($args['_description'] ?? null) ? $args['_description'] : null;
+        unset($args['_description']);
         $result = $tool->call($args + ['dryRun' => $dryRun]);
         if (!empty($result['isError']) || !is_array($result['structuredContent'] ?? null)) {
             throw new ConfirmationException((string) ($result['content'][0]['text'] ?? 'The tool refused the call.'), 409);
         }
+        if (!$dryRun && null !== $this->descriptions && !$this->blocked($result['structuredContent'])) {
+            if ('custom_objects_edit_definition' === $name && null !== $description && is_string($args['alias'] ?? null) && is_string($args['field'] ?? null)) {
+                $this->descriptions->write($args['alias'], $args['field'], $description);
+            } elseif ('custom_objects_apply_definition' === $name && is_string($result['structuredContent']['alias'] ?? null)) {
+                $this->descriptions->writeExisting($result['structuredContent']['alias'], $this->descriptions->fromDefinition($args['definition'] ?? null));
+            }
+        }
 
         return $result['structuredContent'];
+    }
+
+    /** @param array<string, mixed> $result */
+    private function blocked(array $result): bool
+    {
+        return false === ($result['applied'] ?? null) || !empty($result['blockedBy']);
     }
 
     /** Settings are for an admin (like the settings routes); never returns a value, it only throws. */

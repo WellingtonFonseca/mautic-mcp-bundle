@@ -8,6 +8,8 @@ use Doctrine\DBAL\Connection;
 use Mautic\CoreBundle\CoreEvents;
 use Mautic\CoreBundle\Event\CustomContentEvent;
 use MauticPlugin\CustomObjectsBundle\Event\CustomObjectEvent;
+use MauticPlugin\MauticMcpBundle\Service\Confirmation\ConfirmationService;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\CustomObjectDescriptionWriter;
 use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionPending;
 use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionStore;
 use MauticPlugin\MauticMcpBundle\Service\Glossary\GlossaryState;
@@ -50,7 +52,9 @@ class CustomObjectDescriptionSubscriber implements EventSubscriberInterface
         private FieldDescriptionPending $pending,
         private RequestStack $requests,
         private Connection $db,
-        private ?string $tablePrefix = null
+        private ?string $tablePrefix = null,
+        private ?CustomObjectDescriptionWriter $writer = null,
+        private ?ConfirmationService $confirmations = null
     ) {
     }
 
@@ -168,22 +172,41 @@ class CustomObjectDescriptionSubscriber implements EventSubscriberInterface
                     $errors['customFields.'.$name.'.description'] = 'description required';
                 }
             }
+            if ([] === $errors && 'PUT' === $request->getMethod() && isset($m[1]) && null !== $this->writer) {
+                // the importer saves nothing for a field that exists (no post-save): the texts are written on the successful response
+                $request->attributes->set('_mcp_definition_descriptions', [urldecode($m[1]), $this->writer->fromDefinition($body)]);
+            }
         }
         if ([] !== $errors) {
             $event->setResponse(new JsonResponse(['errors' => [['code' => 422, 'message' => implode('; ', $errors), 'details' => array_map(static fn (string $e): array => [$e], $errors)]]], 422));
         }
     }
 
-    /** PATCH .../fields/{alias} with a description: add it to the report's "changes" and, on a real (not dry-run) call, save it. */
+    /**
+     * PATCH .../fields/{alias} with a description: add it to the report's "changes" and, on a real (not dry-run) call, save it; a dry run
+     * hands the text to its confirmation key, so "sim" on /api/confirmations saves it too (see RestConfirmationRunner).
+     * PUT .../definition: on a real call, write the descriptions of the fields that exist (the importer does not save them).
+     */
     public function onResponse(ResponseEvent $event): void
     {
         $request = $event->getRequest();
-        $pending = $request->attributes->get('_mcp_description');
-        if (!$event->isMainRequest() || !is_array($pending) || 200 !== $event->getResponse()->getStatusCode()) {
+        if (!$event->isMainRequest() || 200 !== $event->getResponse()->getStatusCode()) {
+            return;
+        }
+        $pending    = $request->attributes->get('_mcp_description');
+        $definition = $request->attributes->get('_mcp_definition_descriptions');
+        if (!is_array($pending) && !is_array($definition)) {
             return;
         }
         $report = json_decode((string) $event->getResponse()->getContent(), true);
         if (!is_array($report) || !array_key_exists('dryRun', $report)) {
+            return;
+        }
+        if (is_array($definition)) {
+            if (false === $report['dryRun'] && null !== $this->writer) {
+                $this->writer->writeExisting((string) ($report['alias'] ?? $definition[0]), $definition[1]);
+            }
+
             return;
         }
         $from = (string) $this->store->get('custom_object', $pending[0], $pending[1]);
@@ -195,6 +218,8 @@ class CustomObjectDescriptionSubscriber implements EventSubscriberInterface
         if (false === $report['dryRun']) {
             $this->store->upsert('custom_object', $pending[0], $pending[1], $pending[2]);
             $report['changed'] = true;
+        } elseif (is_string($report['confirmation']['key'] ?? null) && null !== $this->confirmations) {
+            $this->confirmations->amendArgs($report['confirmation']['key'], ['_description' => $pending[2]]);
         }
         $event->setResponse(new JsonResponse($report, 200, $event->getResponse()->headers->all()));
     }

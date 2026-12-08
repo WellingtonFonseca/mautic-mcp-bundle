@@ -179,6 +179,17 @@ class ConfirmationService
         }
     }
 
+    /**
+     * Adds arguments to the stored call of a key (for the current user), for data the route took out of the body before the dry run.
+     *
+     * @param array<string, mixed> $extra
+     */
+    public function amendArgs(string $key, array $extra): void
+    {
+        $row = $this->load($key);
+        $this->db->update($this->table(), ['args' => $this->encryption->encrypt($extra + $row['args'])], ['id' => $key]);
+    }
+
     /** Deletes the key (the user answered "não", or the data changed and a new key replaces it). */
     public function discard(string $key): void
     {
