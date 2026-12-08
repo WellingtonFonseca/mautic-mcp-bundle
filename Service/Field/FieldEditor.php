@@ -197,15 +197,15 @@ class FieldEditor
     {
         $coAlias = is_string($args['customObject'] ?? null) ? trim($args['customObject']) : '';
         $alias   = is_string($args['alias'] ?? null) ? trim($args['alias']) : '';
+        $writer = $this->customObjectDescriptions;
+        if (null === $writer || !class_exists('MauticPlugin\\CustomObjectsBundle\\CustomObjectsBundle')) {
+            throw new FieldQueryException('The Custom Objects plugin is not installed or not enabled: object=custom_object is unavailable.', 409);
+        }
         if (!$this->security->isGranted('custom_objects:custom_objects:view')) {
             throw new FieldQueryException('Permission denied: custom_objects:custom_objects:view is required.', 403);
         }
         if ('' === $coAlias || '' === $alias) {
             throw new FieldQueryException('"customObject" (the Custom Object alias) and "alias" (the field alias) are required for object=custom_object.', 400);
-        }
-        $writer = $this->customObjectDescriptions;
-        if (null === $writer || !class_exists('MauticPlugin\\CustomObjectsBundle\\CustomObjectsBundle')) {
-            throw new FieldQueryException('The Custom Objects plugin is not installed or not enabled: object=custom_object is unavailable.', 409);
         }
         $co = $writer->findObject($coAlias);
         if (null === $co) {
