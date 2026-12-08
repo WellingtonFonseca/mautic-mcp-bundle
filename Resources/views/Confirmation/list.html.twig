@@ -1,7 +1,7 @@
 {#
   Chaves de confirmação: the dryRun keys of the MCP (table mcp_confirmations). A user sees their own keys, an admin everyone's (the user filter is
   admin only). Same page structure as the n8n Disparos screen: a GET filter form, the table, core's pagination. The only action is Descartar
-  (an ajax POST after core's confirmation modal, same as answering "não"): a key is never applied here. Status uses core's .label; Descartar is the badge system's icon badge.
+  (an ajax POST after core's confirmation modal, same as answering "não"): a key is never applied here. Status uses core's .label; the row actions are the options menu of the lists.
   The rows are arrays (Service/Confirmation/ConfirmationLister), dates already in the system time zone.
 #}
 {% set isIndex = 'index' == tmpl ? true : false %}
@@ -75,12 +75,37 @@
                 {% for item in items %}
                     <tr>
                         <td>
-                            {# The red icon badge of the badge system (Assets/css/badges.css): opens on hover and shows its word. A click opens core's confirmation modal (the one of "delete contact"); Confirm posts to the discard URL by ajax (Mautic.executeAction). #}
-                            <a href="{{ path('mautic_mcp_confirmations_discard', {'key': item.key}) }}" class="mp-badge badge-icon badge-sm badge-red" data-toggle="confirmation"
-                               data-message="{{ 'mautic.mcp.confirmations.discard.confirm'|trans({'%key%': item.key}) }}"
-                               data-confirm-text="{{ 'mautic.mcp.confirmations.discard'|trans }}" data-confirm-callback="executeAction"
-                               data-cancel-text="{{ 'mautic.core.form.cancel'|trans }}" data-cancel-callback="dismissConfirmation"
-                               title="{{ 'mautic.mcp.confirmations.discard'|trans }}" aria-label="{{ 'mautic.mcp.confirmations.discard'|trans }}"><i class="ri-delete-bin-line" aria-hidden="true"></i><span class="badge-text">{{ 'mautic.mcp.confirmations.discard'|trans }}</span></a>
+                            {# The options menu of the lists (core's list_actions markup, written out because that helper only knows edit/clone/delete routes of an object): Excluir opens core's confirmation modal, the one of "delete contact"; Assets/js/confirmations.js keeps it open with the spinner until the discard answers. #}
+                            <div class="input-group input-group-sm">
+                                <div class="ml-xs">
+                                    {% include '@MauticCore/Helper/button.html.twig' with {
+                                        buttons: [
+                                            {
+                                                label: 'mautic.core.options',
+                                                size: 'sm',
+                                                variant: 'ghost',
+                                                icon: 'ri-more-2-line',
+                                                icon_only: true,
+                                                spin: false,
+                                                attributes: {
+                                                    'data-toggle': 'dropdown',
+                                                    'type': 'button'
+                                                }
+                                            }
+                                        ]
+                                    } %}
+                                    <ul class="pull-left page-list-actions dropdown-menu" role="menu">
+                                        <li>
+                                            <a href="{{ path('mautic_mcp_confirmations_discard', {'key': item.key}) }}" data-toggle="confirmation"
+                                               data-message="{{ 'mautic.mcp.confirmations.discard.confirm'|trans({'%key%': item.key}) }}"
+                                               data-confirm-text="{{ 'mautic.core.form.delete'|trans }}" data-confirm-callback="mcpConfirmationDiscard"
+                                               data-cancel-text="{{ 'mautic.core.form.cancel'|trans }}" data-cancel-callback="dismissConfirmation">
+                                                <i class="ri-delete-bin-line"></i> {{ 'mautic.core.form.delete'|trans }}
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
                         </td>
                         <td><code>{{ item.key }}</code></td>
                         <td>{{ item.tool }}</td>

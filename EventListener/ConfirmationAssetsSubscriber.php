@@ -9,11 +9,11 @@ use Mautic\CoreBundle\Event\CustomContentEvent;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
- * version, so the browser keeps them.
+ * The script of the "Chaves de confirmação" screen (Assets/js/confirmations.js) on every admin page ('page.header.left'), with a filemtime() version.
  */
-class BadgeAssetsSubscriber implements EventSubscriberInterface
+class ConfirmationAssetsSubscriber implements EventSubscriberInterface
 {
-    public const CSS = 'Assets/css/badges.css';
+    private const JS = 'Assets/js/confirmations.js';
 
     public static function getSubscribedEvents(): array
     {
@@ -28,18 +28,8 @@ class BadgeAssetsSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $customContentEvent->addContent(self::html());
-    }
+        $mtime = @filemtime(dirname(__DIR__).'/'.self::JS);
 
-    public static function html(): string
-    {
-        return '<link rel="stylesheet" href="'.self::url(self::CSS).'">';
-    }
-
-    private static function url(string $path): string
-    {
-        $mtime = @filemtime(dirname(__DIR__).'/'.$path);
-
-        return '/plugins/MauticMcpBundle/'.$path.'?v='.(false !== $mtime ? $mtime : time());
+        $customContentEvent->addContent('<script src="/plugins/MauticMcpBundle/'.self::JS.'?v='.(false !== $mtime ? $mtime : time()).'"></script>');
     }
 }
