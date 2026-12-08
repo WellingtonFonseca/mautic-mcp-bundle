@@ -10,7 +10,7 @@ use Mautic\CoreBundle\Helper\CacheStorageHelper;
 use MauticPlugin\MauticMcpBundle\Exception\RegistrationException;
 
 /**
- * Dynamic client registration (RFC 7591) for MCP clients. Reuses the client of an earlier registration with the same name and redirect URIs, else creates a core OAuth2 client with the grants authorization_code and
+ * Dynamic client registration (RFC 7591) for MCP clients. Reuses the client of an earlier registration with the same name and redirect URIs only when the caller proves ownership by sending that client's client_id and client_secret, else creates a core OAuth2 client with the grants authorization_code and
  * refresh_token only (never client_credentials) and no role (the role comes from the user who logs in). Each client created here is
  * marked in the plugin table `mcp_oauth_client`, created on first use (the plugin has no migrations), so PkceSubscriber can require PKCE
  * for it while hand-made clients (e.g. n8n) stay untouched.
@@ -94,7 +94,7 @@ class ClientRegistrar
         // DDL first: it commits implicitly in MySQL, so it must not run inside the transaction below.
         $this->ensureTable();
 
-        $client = $this->findExisting('MCP · '.$clientName, $redirectUris);
+        $client = $this->findExisting('MCP · '.$clientName, $redirectUris, $metadata['client_id'] ?? null, $metadata['client_secret'] ?? null);
         if (null !== $client) {
             return $this->response($client, $clientName, $redirectUris, $grants, $authMethod);
         }
@@ -123,12 +123,17 @@ class ClientRegistrar
 
     /**
      * A client made by a previous registration with the same name and the same redirect URIs (any order), so a client that registers again
-     * (new AI session) keeps its client_id and its confirmation keys. Only registered clients match, never hand-made ones (e.g. n8n).
+     * (new AI session) keeps its client_id. Only registered clients match, never hand-made ones (e.g. n8n). The registration endpoint is
+     * unauthenticated, so the existing secret is never handed to a caller that does not already hold it: the caller must send the
+     * client_id and client_secret of that client (proof of ownership); otherwise a new client is created.
      *
      * @param string[] $redirectUris
      */
-    private function findExisting(string $name, array $redirectUris): ?Client
+    private function findExisting(string $name, array $redirectUris, mixed $proofId, mixed $proofSecret): ?Client
     {
+        if (!is_string($proofId) || !is_string($proofSecret) || '' === $proofId || '' === $proofSecret) {
+            return null;
+        }
         $connection = $this->em->getConnection();
         $ids        = $connection->fetchFirstColumn('SELECT client_id FROM '.$this->table().' ORDER BY client_id');
         if ([] === $ids) {
@@ -139,7 +144,7 @@ class ClientRegistrar
         foreach ($this->em->getRepository(Client::class)->findBy(['id' => $ids, 'name' => $name], ['id' => 'ASC']) as $candidate) {
             $have = array_values(array_unique((array) $candidate->getRedirectUris()));
             sort($have);
-            if ($have === $wanted) {
+            if ($have === $wanted && hash_equals((string) $candidate->getPublicId(), $proofId) && hash_equals((string) $candidate->getSecret(), $proofSecret)) {
                 return $candidate;
             }
         }
