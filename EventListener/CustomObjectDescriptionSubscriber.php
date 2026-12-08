@@ -5,15 +5,32 @@ declare(strict_types=1);
 namespace MauticPlugin\MauticMcpBundle\EventListener;
 
 use Doctrine\DBAL\Connection;
+use Mautic\CoreBundle\CoreEvents;
+use Mautic\CoreBundle\Event\CustomContentEvent;
 use MauticPlugin\CustomObjectsBundle\Event\CustomObjectEvent;
+use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionPending;
 use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionStore;
 use MauticPlugin\MauticMcpBundle\Service\Glossary\GlossaryState;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
  * Keeps the field descriptions in step with the Custom Objects plugin, when it is installed (its events never fire otherwise; the event
  * names are plain strings so this class loads without the plugin): a deleted custom object loses its descriptions, a removed field loses
- * its description, a renamed alias moves them.
+ * its description, a renamed alias moves them. It also writes the "Descrição" of each field of a saved object, from the field screen
+ * (see CustomFieldDescriptionFormExtension) or from the REST API (key "description" on each field of POST /api/customobjects and of
+ * PUT .../definition, and in the body of PATCH .../fields/{fieldAlias}).
+ *
+ * Spike S2 (screen): a type extension on the plugin's CustomFieldType adds the textarea to the modal and a hidden input to the panel; the
+ * plugin's JS copies panel inputs to the modal by id suffix, so no hook in the plugin is needed (Plan A). The save of an object has no
+ * request hook for the REST side either: the plugin's editor refuses unknown keys and the importer ignores them, so this class validates
+ * and strips the key on kernel.request (a missing description on a new field is a 422) and writes it on the post-save or, for PATCH, on
+ * the successful response of a real (not dry-run) call.
  */
 class CustomObjectDescriptionSubscriber implements EventSubscriberInterface
 {
@@ -25,8 +42,16 @@ class CustomObjectDescriptionSubscriber implements EventSubscriberInterface
     /** @var array<int, string> custom object id => alias before the save */
     private array $previousAlias = [];
 
-    public function __construct(private FieldDescriptionStore $store, private GlossaryState $state, private Connection $db, private ?string $tablePrefix = null)
-    {
+    private const ROUTE = '#^/api/customobjects(?:/([^/]+)(?:/(definition)|/fields/([^/]+))?)?/?$#';
+
+    public function __construct(
+        private FieldDescriptionStore $store,
+        private GlossaryState $state,
+        private FieldDescriptionPending $pending,
+        private RequestStack $requests,
+        private Connection $db,
+        private ?string $tablePrefix = null
+    ) {
     }
 
     public static function getSubscribedEvents(): array
@@ -35,6 +60,9 @@ class CustomObjectDescriptionSubscriber implements EventSubscriberInterface
             self::PRE_SAVE    => ['onPreSave', 0],
             self::POST_SAVE   => ['onPostSave', 0],
             self::POST_DELETE => ['onPostDelete', 0],
+            KernelEvents::REQUEST  => ['onRequest', 0],
+            KernelEvents::RESPONSE => ['onResponse', 0],
+            CoreEvents::VIEW_INJECT_CUSTOM_CONTENT => 'injectViewCustomContent',
         ];
     }
 
@@ -61,6 +89,16 @@ class CustomObjectDescriptionSubscriber implements EventSubscriberInterface
             unset($this->previousAlias[$id]);
         }
 
+        $fromBody = $this->bodyDescriptions();
+        foreach ($object->getCustomFields() as $field) {
+            $fieldAlias = (string) $field->getAlias();
+            $text       = $this->pending->take($field) ?? ($fromBody[$fieldAlias] ?? null);
+            if (null !== $text) {
+                $this->store->stage('custom_object', $alias, $fieldAlias, $text);
+            }
+            $this->store->persistStaged('custom_object', $alias, $fieldAlias);
+        }
+
         // An empty list is a partial save, not "every field removed": leave the rows (the build ignores rows without a live field).
         $keep = [];
         foreach ($object->getCustomFields() as $field) {
@@ -75,5 +113,142 @@ class CustomObjectDescriptionSubscriber implements EventSubscriberInterface
     public function onPostDelete(CustomObjectEvent $event): void
     {
         $this->store->deleteByCustomObject((string) $event->getCustomObject()->getAlias());
+    }
+
+    /**
+     * POST /api/customobjects, PUT .../definition: every new field needs a description (422), an existing one may carry one. PATCH
+     * .../fields/{alias}: "description" is optional (a missing key keeps the stored text, an empty one clears it); the key is taken out of
+     * the body, because the plugin's editor refuses it, and saved on the response.
+     */
+    public function onRequest(RequestEvent $event): void
+    {
+        $request = $event->getRequest();
+        if (!$event->isMainRequest() || !in_array($request->getMethod(), ['POST', 'PUT', 'PATCH'], true) || 1 !== preg_match(self::ROUTE, $request->getPathInfo(), $m)) {
+            return;
+        }
+        $body = json_decode($request->getContent(), true);
+        if (!is_array($body)) {
+            return;
+        }
+        $errors = [];
+        if ('PATCH' === $request->getMethod() && isset($m[3])) {
+            if (!array_key_exists('description', $body)) {
+                return;
+            }
+            $text = $body['description'];
+            unset($body['description']);
+            if (null !== $text && !is_string($text)) {
+                $errors['description'] = 'description must be a text';
+            } elseif (mb_strlen(trim((string) $text)) > FieldDescriptionStore::MAX_LENGTH) {
+                $errors['description'] = 'description too long (max '.FieldDescriptionStore::MAX_LENGTH.')';
+            } else {
+                $request->attributes->set('_mcp_description', [(string) $m[1], urldecode($m[3]), trim((string) $text)]);
+                if ([] === array_diff(array_keys($body), ['dryRun', 'confirmDataLoss'])) {
+                    // only the description changes: the editor wants at least one editable key, so resend the label as it is
+                    $label = $this->db->fetchOne(sprintf('SELECT label FROM %scustom_field WHERE alias = :a', $this->tablePrefix ?? ''), ['a' => urldecode($m[3])]);
+                    if (false !== $label) {
+                        $body['label'] = (string) $label;
+                    }
+                }
+                $this->replaceBody($request, $body);
+            }
+        } elseif (('POST' === $request->getMethod() && !isset($m[1])) || ('PUT' === $request->getMethod() && isset($m[2]))) {
+            $existing = isset($m[1]) && 'PUT' === $request->getMethod() ? $this->existingFieldAliases(urldecode($m[1])) : [];
+            foreach (is_array($body['customFields'] ?? null) ? $body['customFields'] : [] as $index => $field) {
+                if (!is_array($field)) {
+                    continue;
+                }
+                $name = is_string($field['alias'] ?? null) && '' !== $field['alias'] ? $field['alias'] : (string) $index;
+                $text = $field['description'] ?? null;
+                if (null !== $text && !is_string($text)) {
+                    $errors['customFields.'.$name.'.description'] = 'description must be a text';
+                } elseif (mb_strlen(trim((string) $text)) > FieldDescriptionStore::MAX_LENGTH) {
+                    $errors['customFields.'.$name.'.description'] = 'description too long (max '.FieldDescriptionStore::MAX_LENGTH.')';
+                } elseif ('' === trim((string) $text) && !in_array($field['alias'] ?? null, $existing, true)) {
+                    $errors['customFields.'.$name.'.description'] = 'description required';
+                }
+            }
+        }
+        if ([] !== $errors) {
+            $event->setResponse(new JsonResponse(['errors' => [['code' => 422, 'message' => implode('; ', $errors), 'details' => array_map(static fn (string $e): array => [$e], $errors)]]], 422));
+        }
+    }
+
+    /** PATCH .../fields/{alias} with a description that was applied (not a dry run): save it. */
+    public function onResponse(ResponseEvent $event): void
+    {
+        $request = $event->getRequest();
+        $pending = $request->attributes->get('_mcp_description');
+        if (!$event->isMainRequest() || !is_array($pending) || 200 !== $event->getResponse()->getStatusCode()) {
+            return;
+        }
+        $report = json_decode((string) $event->getResponse()->getContent(), true);
+        if (!is_array($report) || false !== ($report['dryRun'] ?? true)) {
+            return;
+        }
+        $this->store->upsert('custom_object', $pending[0], $pending[1], $pending[2]);
+    }
+
+    public function injectViewCustomContent(CustomContentEvent $event): void
+    {
+        if ('page.header.left' === $event->getContext()) {
+            $event->addContent('<script>'.self::script().'</script>');
+        }
+    }
+
+    /**
+     * Moves the "Descrição" row of the Custom Object field modal (loaded by ajax, so it is watched for) into the General tab below the
+     * Label row, adds its help line and styles it with core's own form classes (so the dark theme follows).
+     */
+    public static function script(): string
+    {
+        return '(function(){'
+            .'if(window.mcpCoFieldDescription){return;}'
+            .'window.mcpCoFieldDescription=true;'
+            .'function move(){'
+            .'var $d=mQuery("#custom_field_description");'
+            .'if(!$d.length||$d.data("moved")){return;}'
+            .'$d.data("moved",true);'
+            .'var $row=$d.closest(".form-group"),$label=mQuery("#custom_field_label").closest(".row");'
+            .'if(!$label.length){return;}'
+            .'$row.append(\'<span class="help-block">Explique o significado do campo e de seus valores. A IA usa este texto.</span>\');'
+            .'$row.wrap(\'<div class="row"><div class="col-md-12"></div></div>\');'
+            .'$row.parent().parent().insertAfter($label);'
+            .'}'
+            .'new MutationObserver(move).observe(document.body,{childList:true,subtree:true});'
+            .'})();';
+    }
+
+    /** @return array<string, string> field alias => description sent in the body of the current REST request */
+    private function bodyDescriptions(): array
+    {
+        $request = $this->requests->getMainRequest();
+        if (!$request instanceof Request || 1 !== preg_match(self::ROUTE, $request->getPathInfo())) {
+            return [];
+        }
+        $body = json_decode($request->getContent(), true);
+        $out  = [];
+        foreach (is_array($body['customFields'] ?? null) ? $body['customFields'] : [] as $field) {
+            if (is_array($field) && is_string($field['alias'] ?? null) && is_string($field['description'] ?? null)) {
+                $out[$field['alias']] = $field['description'];
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return string[] */
+    private function existingFieldAliases(string $objectAlias): array
+    {
+        return array_map('strval', $this->db->fetchFirstColumn(
+            sprintf('SELECT f.alias FROM %1$scustom_field f JOIN %1$scustom_object o ON o.id = f.custom_object_id WHERE o.alias = :a', $this->tablePrefix ?? ''),
+            ['a' => $objectAlias]
+        ));
+    }
+
+    /** @param mixed[] $body */
+    private function replaceBody(Request $request, array $body): void
+    {
+        $request->initialize($request->query->all(), $request->request->all(), $request->attributes->all(), $request->cookies->all(), $request->files->all(), $request->server->all(), (string) json_encode($body));
     }
 }
