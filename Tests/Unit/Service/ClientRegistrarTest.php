@@ -126,4 +126,83 @@ class ClientRegistrarTest extends TestCase
         $em2->method('getConnection')->willReturn($broken);
         self::assertTrue((new ClientRegistrar($em2, $this->createMock(CacheStorageHelper::class)))->isRegisteredClient('7_abc'));
     }
+
+    /**
+     * A registrar whose DB already holds $existing (marked as registered), to prove reuse only on client_id + client_secret.
+     *
+     */
+    private function registrarWith(Client $existing): ClientRegistrar
+    {
+        $conn = $this->createMock(Connection::class);
+        $conn->method('fetchFirstColumn')->willReturn([7]);
+        $repo = $this->createMock(\Doctrine\ORM\EntityRepository::class);
+        $repo->method('findBy')->willReturnCallback(fn (array $c) => 'MCP · client-registrar · valid' === $c['name'] ? [$existing] : []);
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->method('getConnection')->willReturn($conn);
+        $em->method('getRepository')->willReturn($repo);
+        $em->method('persist')->willReturnCallback(function ($o) { $this->persisted[] = $o; });
+
+        return new ClientRegistrar($em, $this->createMock(CacheStorageHelper::class));
+    }
+
+    private function existingClient(): Client
+    {
+        $c = new Client();
+        $c->setName('MCP · client-registrar · valid');
+        $c->setRedirectUris(['https://app.test/cb', 'https://app.test/cb2']);
+
+        return $c;
+    }
+
+    private function meta(array $extra = []): array
+    {
+        return $extra + ['redirect_uris' => ['https://app.test/cb2', 'https://app.test/cb'], 'client_name' => 'client-registrar · valid'];
+    }
+
+    public function testSameNameAndRedirectsWithoutProofCreatesNewClient(): void
+    {
+        $existing = $this->existingClient();
+        $reg = $this->registrarWith($existing);
+
+        $out = $reg->register($this->meta());
+
+        self::assertCount(1, $this->persisted, 'no proof: a new client is created');
+        self::assertNotSame($existing->getPublicId(), $out['client_id']);
+        self::assertNotSame($existing->getSecret(), $out['client_secret'], 'the existing secret is never handed out');
+    }
+
+    public function testCorrectClientIdAndSecretReusesTheSameClient(): void
+    {
+        $existing = $this->existingClient();
+        $reg = $this->registrarWith($existing);
+
+        $out = $reg->register($this->meta(['client_id' => $existing->getPublicId(), 'client_secret' => $existing->getSecret()]));
+
+        self::assertSame([], $this->persisted, 'nothing new is created');
+        self::assertSame($existing->getPublicId(), $out['client_id']);
+        self::assertSame($existing->getSecret(), $out['client_secret']);
+    }
+
+    public function testWrongSecretCreatesNewClient(): void
+    {
+        $existing = $this->existingClient();
+        $reg = $this->registrarWith($existing);
+
+        $out = $reg->register($this->meta(['client_id' => $existing->getPublicId(), 'client_secret' => 'wrong-secret']));
+
+        self::assertCount(1, $this->persisted);
+        self::assertNotSame($existing->getPublicId(), $out['client_id']);
+        self::assertNotSame($existing->getSecret(), $out['client_secret']);
+    }
+
+    public function testProofWithDifferentRedirectUrisCreatesNewClient(): void
+    {
+        $existing = $this->existingClient();
+        $reg = $this->registrarWith($existing);
+
+        $out = $reg->register($this->meta(['redirect_uris' => ['https://app.test/other'], 'client_id' => $existing->getPublicId(), 'client_secret' => $existing->getSecret()]));
+
+        self::assertCount(1, $this->persisted);
+        self::assertNotSame($existing->getPublicId(), $out['client_id']);
+    }
 }

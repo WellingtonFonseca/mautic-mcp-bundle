@@ -120,6 +120,15 @@ class ConfirmationListerDbTest extends TestCase
         $this->assertFalse($items[self::OLD]['answerableHere'], 'expired');
     }
 
+    public function testKeyFromAnotherClientOfTheSameUserIsAnswerableHere(): void
+    {
+        $this->key('55555555-5555-4555-8555-555555555555', 1, ['x' => 3], '+3 days', '99');
+
+        $items = array_column($this->lister->list(null, '', 1, 30, true)['items'], null, 'key');
+
+        $this->assertTrue($items['55555555-5555-4555-8555-555555555555']['answerableHere'], 'client 99 differs from the current client 7');
+    }
+
     public function testSearchByPartOfKeyAndPaging(): void
     {
         $this->assertSame([self::OTHER], $this->keys($this->lister->list(null, '2222')));
