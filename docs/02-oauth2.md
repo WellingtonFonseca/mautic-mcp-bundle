@@ -9,7 +9,7 @@ grupo: Uso
 - O firewall `api` do Mautic já cobre `^/api`: a rota `/api/mcp` exige o token **Bearer** sem código extra.
 - Sem token, a resposta é **401** com o cabeçalho `WWW-Authenticate: Bearer resource_metadata="..."`. Só a rota `/api/mcp` recebe esse cabeçalho.
 - Com token inválido ou expirado, o cabeçalho também traz `error="invalid_token"`, para o cliente renovar o login.
-- Os clientes OAuth2 podem ser criados **à mão** no Mautic ou se cadastrar sozinhos em `/oauth/mcp/register` (RFC 7591, sempre ligado enquanto a integração está publicada; limite de 20 cadastros por hora por IP).
+- Os clientes OAuth2 podem ser criados **à mão** no Mautic ou se cadastrar sozinhos em `/oauth/mcp/register` (RFC 7591, sempre ligado enquanto a integração está publicada; limite de 20 cadastros por hora por IP). Quem se cadastra de novo e envia o `client_id` e o `client_secret` do cliente anterior (mesmo nome e mesmas URIs de redirecionamento) reaproveita o cliente; sem eles, é criado um cliente novo.
 - Ao criar uma credencial OAuth2 em Configurações > Credenciais de API, um aviso no formulário mostra a URL do Access Token e o endpoint MCP desta instância (com botão Copiar) e o tipo de concessão Client Credentials.
 - Clientes cadastrados sozinhos só usam login de usuário (nunca acesso de máquina) e o PKCE S256 é obrigatório para eles.
 
