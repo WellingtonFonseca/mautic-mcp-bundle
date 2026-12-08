@@ -5,6 +5,7 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 ## 2026-12-08
 <!-- v0.39.0 -->
 <!-- v0.40.0 -->
+<!-- v0.41.0 -->
 - Ferramenta MCP fields_set_description agora aceita campos de Objeto Personalizado (object custom_object + customObject com o alias do objeto), com a nova rota REST PATCH /api/mcp/custom-objects/{customObject}/fields/{alias}/description. Só o texto da descrição é gravado; exige o plugin Custom Objects (senão erro 409) e permissão de ver e editar o objeto (senão 403).
 - Campos de objeto personalizado: a janela do campo ganha o campo Descrição, que explica o significado do campo para a IA. É obrigatória ao salvar na janela, em campo novo e em campo existente. No painel, o campo oculto só bloqueia campo novo.
 - API REST de objetos personalizados: cada campo aceita a chave description em POST /api/customobjects e em PUT .../definition (campo novo sem descrição dá erro 422) e no corpo de PATCH .../fields/{alias} (sem a chave mantém o texto; vazia apaga). Com dryRun, a descrição só é gravada quando a confirmação é aceita.
