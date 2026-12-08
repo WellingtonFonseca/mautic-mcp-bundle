@@ -109,6 +109,7 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 <!-- v0.5.0 -->
 <!-- v0.5.1 -->
 <!-- v0.6.0 -->
+- Campo de objeto personalizado: depois de salvar com erro (por exemplo, sem a Descrição), o botão Cancelar da janela do campo volta a fechar a janela, em vez de mostrar "Não foi possível processar sua solicitação".
 - No modal do plugin, na aba Sobre, o título agora mostra o nome e a versão instalada (nome • versão)
 - Nova ferramenta MCP somente leitura list_installed_plugins: lista os plugins instalados nesta instância com a versão de cada um (nome, bundle, versão, arquivos ausentes, publicado) e a versão do Mautic, para achar instâncias com plugin desatualizado; exige a permissão de gerenciar plugins
 - Novas ferramentas MCP de leitura de acessos: papéis, permissões e usuários (listar, ver, verificar permissão); também exportam papéis e usuários, sem precisar do plugin Patches (a exportação de usuários é só para administrador)
