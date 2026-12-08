@@ -65,7 +65,7 @@ class FieldDescriptionFormExtension extends AbstractTypeExtension
             $data = $event->getData();
             $sent = is_array($data) && array_key_exists('description', $data);
         });
-        $builder->addEventListener(FormEvents::POST_SUBMIT, function (FormEvent $event) use (&$sent, $current, $isApi, $isNew): void {
+        $builder->addEventListener(FormEvents::POST_SUBMIT, function (FormEvent $event) use (&$sent, $current, $isApi): void {
             $form  = $event->getForm();
             $field = $form->getData();
             $child = $form->get('description');
@@ -73,7 +73,7 @@ class FieldDescriptionFormExtension extends AbstractTypeExtension
             // key submits null (clearMissing) although a text is stored. The effective value is the sent text, else the stored one.
             $text = $sent ? trim((string) $child->getData()) : trim((string) $current);
             if ('' === $text) {
-                $child->addError(new FormError($isApi ? 'description required' : ($isNew ? 'Descrição é obrigatória em campos novos.' : 'Descrição é obrigatória.')));
+                $child->addError(new FormError($isApi ? 'description required' : 'Descrição é obrigatória.'));
             } elseif (mb_strlen($text) > FieldDescriptionStore::MAX_LENGTH) {
                 $child->addError(new FormError($isApi ? 'description too long (max '.FieldDescriptionStore::MAX_LENGTH.')' : 'Descrição deve ter no máximo '.FieldDescriptionStore::MAX_LENGTH.' caracteres.'));
             }
