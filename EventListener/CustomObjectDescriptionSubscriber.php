@@ -174,7 +174,7 @@ class CustomObjectDescriptionSubscriber implements EventSubscriberInterface
         }
     }
 
-    /** PATCH .../fields/{alias} with a description that was applied (not a dry run): save it. */
+    /** PATCH .../fields/{alias} with a description: add it to the report's "changes" and, on a real (not dry-run) call, save it. */
     public function onResponse(ResponseEvent $event): void
     {
         $request = $event->getRequest();
@@ -183,10 +183,20 @@ class CustomObjectDescriptionSubscriber implements EventSubscriberInterface
             return;
         }
         $report = json_decode((string) $event->getResponse()->getContent(), true);
-        if (!is_array($report) || false !== ($report['dryRun'] ?? true)) {
+        if (!is_array($report) || !array_key_exists('dryRun', $report)) {
             return;
         }
-        $this->store->upsert('custom_object', $pending[0], $pending[1], $pending[2]);
+        $from = (string) $this->store->get('custom_object', $pending[0], $pending[1]);
+        if ($from === $pending[2]) {
+            return;
+        }
+        // The editor does not know the description: say it in the report, like the keys it edits.
+        $report['changes'] = (array) ($report['changes'] ?? []) + ['description' => ['from' => '' === $from ? null : $from, 'to' => '' === $pending[2] ? null : $pending[2]]];
+        if (false === $report['dryRun']) {
+            $this->store->upsert('custom_object', $pending[0], $pending[1], $pending[2]);
+            $report['changed'] = true;
+        }
+        $event->setResponse(new JsonResponse($report, 200, $event->getResponse()->headers->all()));
     }
 
     public function injectViewCustomContent(CustomContentEvent $event): void
@@ -209,11 +219,11 @@ class CustomObjectDescriptionSubscriber implements EventSubscriberInterface
             .'var $d=mQuery("#custom_field_description");'
             .'if(!$d.length||$d.data("moved")){return;}'
             .'$d.data("moved",true);'
-            .'var $row=$d.closest(".form-group"),$label=mQuery("#custom_field_label").closest(".row");'
+            .'var $row=$d.closest(".form-group"),$label=mQuery("#custom_field_label").closest(".col-md-6").parent();'
             .'if(!$label.length){return;}'
             .'$row.append(\'<span class="help-block">Explique o significado do campo e de seus valores. A IA usa este texto.</span>\');'
-            .'$row.wrap(\'<div class="row"><div class="col-md-12"></div></div>\');'
-            .'$row.parent().parent().insertAfter($label);'
+            .'$row.addClass("col-xs-12").wrap(\'<div class="row"><div class="col-md-6"><div class="row"></div></div></div>\');'
+            .'$row.parent().parent().parent().insertAfter($label);'
             .'}'
             .'new MutationObserver(move).observe(document.body,{childList:true,subtree:true});'
             .'})();';

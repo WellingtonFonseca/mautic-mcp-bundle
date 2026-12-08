@@ -40,12 +40,10 @@ class CustomFieldDescriptionFormExtension extends AbstractTypeExtension
 
         // Added in PRE_SET_DATA: the panel entries of the object form get their data by event, and the field is needed to look up the text.
         $builder->addEventListener(FormEvents::PRE_SET_DATA, function (FormEvent $event) use ($isPanel): void {
+            // A panel entry added by the submit has no data yet when its form is built: it is a new field.
             $field = $event->getData();
-            if (!is_object($field)) {
-                return;
-            }
-            $isNew = null === $field->getId();
-            $text  = $this->pending->peek($field);
+            $isNew = !is_object($field) || null === $field->getId();
+            $text  = is_object($field) ? $this->pending->peek($field) : null;
             if (null === $text && !$isNew && $field->getAlias() && $field->getCustomObject()) {
                 $text = $this->store->get('custom_object', (string) $field->getCustomObject()->getAlias(), (string) $field->getAlias());
             }
