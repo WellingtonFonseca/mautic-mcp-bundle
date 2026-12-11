@@ -160,6 +160,10 @@ return [
             ],
         ],
     ],
+    // Operator parameter (config/local.php): hosts a dynamically registered https redirect URI may use (comma list). Loopback http is always allowed.
+    'parameters'  => [
+        'mcp_dcr_redirect_hosts' => 'claude.ai,claude.com,chatgpt.com,vscode.dev',
+    ],
     'menu'        => [
         'admin' => [
             'mautic.mcp.confirmations.menu.index' => [

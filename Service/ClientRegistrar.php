@@ -7,6 +7,7 @@ namespace MauticPlugin\MauticMcpBundle\Service;
 use Doctrine\ORM\EntityManagerInterface;
 use Mautic\ApiBundle\Entity\oAuth2\Client;
 use Mautic\CoreBundle\Helper\CacheStorageHelper;
+use Mautic\CoreBundle\Helper\CoreParametersHelper;
 use MauticPlugin\MauticMcpBundle\Exception\RegistrationException;
 
 /**
@@ -19,33 +20,80 @@ class ClientRegistrar
 {
     public const RATE_LIMIT  = 20;
     public const RATE_WINDOW = 3600;
+    /** Registrations accepted per hour across all addresses (stops a botnet or IPv6 rotation from flooding the client table). */
+    public const GLOBAL_RATE_LIMIT = 200;
+    /** Operator parameter (local.php): comma list or array of hosts a registered https redirect URI may use. */
+    public const HOSTS_PARAM = 'mcp_dcr_redirect_hosts';
+    public const DEFAULT_REDIRECT_HOSTS = ['claude.ai', 'claude.com', 'chatgpt.com', 'vscode.dev'];
 
     private const TABLE      = 'mcp_oauth_client';
     private const RATE_KEY   = 'mcp_dcr_rate_';
+    private const GLOBAL_KEY = 'mcp_dcr_rate_global';
     private const AUTH_POST  = 'client_secret_post';
     private const AUTH_BASIC = 'client_secret_basic';
 
     public const AUTH_METHODS = [self::AUTH_POST, self::AUTH_BASIC];
     public const GRANTS       = ['authorization_code', 'refresh_token'];
 
-    public function __construct(private EntityManagerInterface $em, private CacheStorageHelper $cache)
+    public function __construct(private EntityManagerInterface $em, private CacheStorageHelper $cache, private ?CoreParametersHelper $params = null)
     {
     }
 
     /**
-     * Counts one registration attempt of the IP; false when the IP is over the limit.
+     * Counts one registration attempt of the IP (IPv6: its /64 network) and one global attempt; false when either is over its hourly limit.
      */
     public function allow(string $ip): bool
     {
-        $key  = self::RATE_KEY.hash('sha256', $ip);
+        if (!$this->hit(self::RATE_KEY.hash('sha256', self::rateSubject($ip)), self::RATE_LIMIT)) {
+            return false;
+        }
+
+        return $this->hit(self::GLOBAL_KEY, self::GLOBAL_RATE_LIMIT);
+    }
+
+    /**
+     * IPv4 stays as is; an IPv6 address is reduced to its /64 prefix (one subscriber owns a whole /64, so per-address keys are free to rotate).
+     */
+    public static function rateSubject(string $ip): string
+    {
+        $bin = @inet_pton($ip);
+        if (false === $bin || 16 !== strlen($bin)) {
+            return $ip;
+        }
+        // IPv4-mapped (::ffff:a.b.c.d) counts as the IPv4 address.
+        if (str_starts_with($bin, str_repeat("\0", 10)."\xff\xff")) {
+            return (string) inet_ntop(substr($bin, 12));
+        }
+
+        return bin2hex(substr($bin, 0, 8)).'/64';
+    }
+
+    private function hit(string $key, int $limit): bool
+    {
         $hits = $this->cache->get($key);
         $hits = is_numeric($hits) ? (int) $hits : 0;
-        if ($hits >= self::RATE_LIMIT) {
+        if ($hits >= $limit) {
             return false;
         }
         $this->cache->set($key, $hits + 1, self::RATE_WINDOW);
 
         return true;
+    }
+
+    /**
+     * @return string[] lower-case hosts allowed for https redirect URIs
+     */
+    public function allowedRedirectHosts(): array
+    {
+        $value = $this->params?->get(self::HOSTS_PARAM, self::DEFAULT_REDIRECT_HOSTS) ?? self::DEFAULT_REDIRECT_HOSTS;
+        if (is_string($value)) {
+            $value = explode(',', $value);
+        }
+        if (!is_array($value)) {
+            return self::DEFAULT_REDIRECT_HOSTS;
+        }
+
+        return array_values(array_filter(array_map(static fn ($h) => is_string($h) ? strtolower(trim($h)) : '', $value)));
     }
 
     /**
@@ -62,8 +110,8 @@ class ClientRegistrar
             throw new RegistrationException('invalid_redirect_uri', 'redirect_uris is required: a list of 1 to 10 URIs.');
         }
         foreach ($redirectUris as $uri) {
-            if (!is_string($uri) || !self::isAllowedRedirectUri($uri)) {
-                throw new RegistrationException('invalid_redirect_uri', 'Each redirect URI must be https, or http on localhost / 127.0.0.1 / [::1], without a fragment.');
+            if (!is_string($uri) || !self::isAllowedRedirectUri($uri, $this->allowedRedirectHosts())) {
+                throw new RegistrationException('invalid_redirect_uri', 'Each redirect URI must be https on a host the operator allows (parameter '.self::HOSTS_PARAM.'), or http on localhost / 127.0.0.1 / [::1] (any port), without a fragment.');
             }
         }
         $redirectUris = array_values(array_unique($redirectUris));
@@ -196,14 +244,20 @@ class ClientRegistrar
         }
     }
 
-    public static function isAllowedRedirectUri(string $uri): bool
+    /**
+     * @param string[]|null $allowedHosts hosts accepted for https (exact match, case-insensitive); null = the defaults
+     */
+    public static function isAllowedRedirectUri(string $uri, ?array $allowedHosts = null): bool
     {
         $parts = parse_url($uri);
         if (!is_array($parts) || isset($parts['fragment']) || str_contains($uri, '#') || !isset($parts['scheme'], $parts['host']) || strlen($uri) > 2000) {
             return false;
         }
+        if (isset($parts['user']) || isset($parts['pass'])) {
+            return false;
+        }
         if ('https' === $parts['scheme']) {
-            return true;
+            return in_array(strtolower($parts['host']), $allowedHosts ?? self::DEFAULT_REDIRECT_HOSTS, true);
         }
 
         return 'http' === $parts['scheme'] && in_array($parts['host'], ['localhost', '127.0.0.1', '[::1]'], true);

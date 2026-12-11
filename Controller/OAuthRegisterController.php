@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * POST /oauth/mcp/register: public dynamic client registration (RFC 7591). Always on while the MCP integration is published; limited
- * per IP. Creates only clients that log in as a user (see Service/ClientRegistrar.php); no data is read.
+ * per IP (IPv6: per /64) and globally per hour; https redirect hosts limited to an operator allowlist. Creates only clients that log in as a user (see Service/ClientRegistrar.php); no data is read.
  */
 class OAuthRegisterController extends AbstractController
 {
