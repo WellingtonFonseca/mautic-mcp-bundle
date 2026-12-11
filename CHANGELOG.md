@@ -3,6 +3,7 @@
 Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD" e uma linha "- " por mudança (a tela do plugin lê este arquivo).
 
 ## 2026-12-11
+<!-- v0.45.0 -->
 - Cadastro automático de cliente OAuth (/oauth/mcp/register): URIs de redirecionamento https agora só são aceitas para hosts permitidos pelo operador (padrão: claude.ai, claude.com, chatgpt.com, vscode.dev; ajustável no parâmetro mcp_dcr_redirect_hosts do config/local.php). http em localhost, 127.0.0.1 e [::1] continua liberado. URIs com usuário ou senha são recusadas.
 - Cadastro automático de cliente OAuth: além do limite de 20 por hora por IP (IPv6 conta por rede /64), há um limite global de 200 cadastros por hora.
 
