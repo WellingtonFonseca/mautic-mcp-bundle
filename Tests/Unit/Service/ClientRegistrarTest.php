@@ -9,6 +9,7 @@ use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Mautic\ApiBundle\Entity\oAuth2\Client;
 use Mautic\CoreBundle\Helper\CacheStorageHelper;
+use Mautic\CoreBundle\Helper\CoreParametersHelper;
 use MauticPlugin\MauticMcpBundle\Exception\RegistrationException;
 use MauticPlugin\MauticMcpBundle\Service\ClientRegistrar;
 use PHPUnit\Framework\Attributes\Group;
@@ -36,7 +37,7 @@ class ClientRegistrarTest extends TestCase
 
     private function valid(array $extra = []): array
     {
-        return $extra + ['redirect_uris' => ['https://app.test/cb'], 'client_name' => 'client-registrar · valid'];
+        return $extra + ['redirect_uris' => ['https://claude.ai/cb'], 'client_name' => 'client-registrar · valid'];
     }
 
     public function testRegisteredClientIsAuthCodeOnlyWithoutRoleAndMarkedForPkce(): void
@@ -73,13 +74,17 @@ class ClientRegistrarTest extends TestCase
 
     public static function badMetadata(): iterable
     {
-        $ok = ['redirect_uris' => ['https://app.test/cb']];
+        $ok = ['redirect_uris' => ['https://claude.ai/cb']];
         yield 'client_credentials grant' => [$ok + ['grant_types' => ['authorization_code', 'client_credentials']], 'invalid_client_metadata'];
         yield 'implicit response type' => [$ok + ['response_types' => ['token']], 'invalid_client_metadata'];
         yield 'bad auth method' => [$ok + ['token_endpoint_auth_method' => 'none'], 'invalid_client_metadata'];
         yield 'no redirect uris' => [[], 'invalid_redirect_uri'];
         yield 'http remote redirect' => [['redirect_uris' => ['http://evil.test/cb']], 'invalid_redirect_uri'];
-        yield 'fragment redirect' => [['redirect_uris' => ['https://app.test/cb#x']], 'invalid_redirect_uri'];
+        yield 'fragment redirect' => [['redirect_uris' => ['https://claude.ai/cb#x']], 'invalid_redirect_uri'];
+        yield 'https host not on allowlist' => [['redirect_uris' => ['https://evil.test/cb']], 'invalid_redirect_uri'];
+        yield 'allowed host as subdomain of attacker' => [['redirect_uris' => ['https://claude.ai.evil.test/cb']], 'invalid_redirect_uri'];
+        yield 'userinfo trick' => [['redirect_uris' => ['https://claude.ai@evil.test/cb']], 'invalid_redirect_uri'];
+        yield 'one bad uri among good' => [['redirect_uris' => ['https://claude.ai/cb', 'https://evil.test/cb']], 'invalid_redirect_uri'];
         yield 'javascript redirect' => [['redirect_uris' => ['javascript:alert(1)']], 'invalid_redirect_uri'];
     }
 
@@ -103,6 +108,97 @@ class ClientRegistrarTest extends TestCase
         }
         self::assertFalse($reg->allow('10.0.0.1'));
         self::assertTrue($reg->allow('10.0.0.2'));
+    }
+
+    /** @return array{ClientRegistrar, \ArrayObject} */
+    private function limited(): array
+    {
+        $store = new \ArrayObject();
+        $cache = $this->createMock(CacheStorageHelper::class);
+        $cache->method('set')->willReturnCallback(function (string $k, $v) use ($store) { $store[$k] = $v; return true; });
+        $cache->method('get')->willReturnCallback(fn (string $k) => $store[$k] ?? false);
+
+        return [new ClientRegistrar($this->createMock(EntityManagerInterface::class), $cache), $store];
+    }
+
+    private function bucketKey(string $key): string
+    {
+        return $key.'_'.intdiv(time(), ClientRegistrar::RATE_WINDOW);
+    }
+
+    private function ipKey(string $subject): string
+    {
+        return 'mcp_dcr_rate_'.hash('sha256', $subject);
+    }
+
+    public function testOperatorAllowlistParameterReplacesDefaults(): void
+    {
+        $params = $this->createMock(CoreParametersHelper::class);
+        $params->method('get')->willReturn(' Example.ORG , other.test');
+        $conn = $this->createMock(Connection::class);
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->method('getConnection')->willReturn($conn);
+        $reg = new ClientRegistrar($em, $this->createMock(CacheStorageHelper::class), $params);
+
+        self::assertSame(['example.org', 'other.test'], $reg->allowedRedirectHosts());
+        $out = $reg->register(['redirect_uris' => ['https://EXAMPLE.org/cb'], 'client_name' => 'client-registrar · operator hosts']);
+        self::assertSame(['https://EXAMPLE.org/cb'], $out['redirect_uris']);
+        $this->expectException(RegistrationException::class);
+        $reg->register(['redirect_uris' => ['https://claude.ai/cb'], 'client_name' => 'client-registrar · operator hosts']);
+    }
+
+    public function testIpv6AddressesOfOneSlash64ShareTheLimit(): void
+    {
+        [$reg] = $this->limited();
+        for ($i = 0; $i < ClientRegistrar::RATE_LIMIT; ++$i) {
+            self::assertTrue($reg->allow('2001:db8:1:2::'.dechex($i + 1)));
+        }
+        self::assertFalse($reg->allow('2001:db8:1:2:ffff::9'), 'rotating the host part does not escape the limit');
+        self::assertTrue($reg->allow('2001:db8:1:3::1'), 'another /64 is independent');
+        self::assertSame('1.2.3.4', ClientRegistrar::rateSubject('::ffff:1.2.3.4'));
+        self::assertSame('1.2.3.4', ClientRegistrar::rateSubject('1.2.3.4'));
+    }
+
+    public function testPreviousWindowBucketFullDoesNotBlockCurrentWindow(): void
+    {
+        [$reg, $store] = $this->limited();
+        $prev = intdiv(time(), ClientRegistrar::RATE_WINDOW) - 1;
+        $store[$this->ipKey('10.9.9.9').'_'.$prev]         = ClientRegistrar::RATE_LIMIT;
+        $store['mcp_dcr_rate_global_'.$prev]                = ClientRegistrar::GLOBAL_RATE_LIMIT;
+
+        self::assertTrue($reg->allow('10.9.9.9'));
+        self::assertSame(1, $store[$this->bucketKey($this->ipKey('10.9.9.9'))]);
+        self::assertSame(1, $store[$this->bucketKey('mcp_dcr_rate_global')]);
+    }
+
+    public function testGlobalCapFullBlocksAndDoesNotChargeTheIp(): void
+    {
+        [$reg, $store] = $this->limited();
+        $store[$this->bucketKey('mcp_dcr_rate_global')] = ClientRegistrar::GLOBAL_RATE_LIMIT;
+
+        self::assertFalse($reg->allow('10.8.8.8'));
+        self::assertArrayNotHasKey($this->bucketKey($this->ipKey('10.8.8.8')), $store->getArrayCopy());
+        self::assertSame(ClientRegistrar::GLOBAL_RATE_LIMIT, $store[$this->bucketKey('mcp_dcr_rate_global')]);
+    }
+
+    public function testIpLimitFullBlocksAndDoesNotChargeTheGlobalCap(): void
+    {
+        [$reg, $store] = $this->limited();
+        $store[$this->bucketKey($this->ipKey('10.7.7.7'))] = ClientRegistrar::RATE_LIMIT;
+        $store[$this->bucketKey('mcp_dcr_rate_global')]    = 5;
+
+        self::assertFalse($reg->allow('10.7.7.7'));
+        self::assertSame(5, $store[$this->bucketKey('mcp_dcr_rate_global')]);
+        self::assertSame(ClientRegistrar::RATE_LIMIT, $store[$this->bucketKey($this->ipKey('10.7.7.7'))]);
+    }
+
+    public function testGlobalCapIsSharedAcrossIps(): void
+    {
+        [$reg, $store] = $this->limited();
+        $store[$this->bucketKey('mcp_dcr_rate_global')] = ClientRegistrar::GLOBAL_RATE_LIMIT - 1;
+
+        self::assertTrue($reg->allow('10.6.6.1'));
+        self::assertFalse($reg->allow('10.6.6.2'));
     }
 
     public function testIsRegisteredClientLooksUpTheMarkerAndFailsClosed(): void
@@ -149,14 +245,14 @@ class ClientRegistrarTest extends TestCase
     {
         $c = new Client();
         $c->setName('MCP · client-registrar · valid');
-        $c->setRedirectUris(['https://app.test/cb', 'https://app.test/cb2']);
+        $c->setRedirectUris(['https://claude.ai/cb', 'https://claude.ai/cb2']);
 
         return $c;
     }
 
     private function meta(array $extra = []): array
     {
-        return $extra + ['redirect_uris' => ['https://app.test/cb2', 'https://app.test/cb'], 'client_name' => 'client-registrar · valid'];
+        return $extra + ['redirect_uris' => ['https://claude.ai/cb2', 'https://claude.ai/cb'], 'client_name' => 'client-registrar · valid'];
     }
 
     public function testSameNameAndRedirectsWithoutProofCreatesNewClient(): void
@@ -200,7 +296,7 @@ class ClientRegistrarTest extends TestCase
         $existing = $this->existingClient();
         $reg = $this->registrarWith($existing);
 
-        $out = $reg->register($this->meta(['redirect_uris' => ['https://app.test/other'], 'client_id' => $existing->getPublicId(), 'client_secret' => $existing->getSecret()]));
+        $out = $reg->register($this->meta(['redirect_uris' => ['https://claude.ai/other'], 'client_id' => $existing->getPublicId(), 'client_secret' => $existing->getSecret()]));
 
         self::assertCount(1, $this->persisted);
         self::assertNotSame($existing->getPublicId(), $out['client_id']);
