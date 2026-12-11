@@ -44,11 +44,25 @@ class ClientRegistrar
      */
     public function allow(string $ip): bool
     {
-        if (!$this->hit(self::RATE_KEY.hash('sha256', self::rateSubject($ip)), self::RATE_LIMIT)) {
-            return false;
+        $keys = [
+            self::RATE_KEY.hash('sha256', self::rateSubject($ip)) => self::RATE_LIMIT,
+            self::GLOBAL_KEY                                      => self::GLOBAL_RATE_LIMIT,
+        ];
+        // Fixed window: the key carries the window number, so a bucket expires with its window whatever the traffic.
+        $bucket = intdiv(time(), self::RATE_WINDOW);
+        $counts = [];
+        foreach ($keys as $key => $limit) {
+            $hits = $this->cache->get($key.'_'.$bucket);
+            $counts[$key] = is_numeric($hits) ? (int) $hits : 0;
+            if ($counts[$key] >= $limit) {
+                return false; // nothing is charged when any limit is full
+            }
+        }
+        foreach ($counts as $key => $hits) {
+            $this->cache->set($key.'_'.$bucket, $hits + 1, self::RATE_WINDOW);
         }
 
-        return $this->hit(self::GLOBAL_KEY, self::GLOBAL_RATE_LIMIT);
+        return true;
     }
 
     /**
@@ -66,18 +80,6 @@ class ClientRegistrar
         }
 
         return bin2hex(substr($bin, 0, 8)).'/64';
-    }
-
-    private function hit(string $key, int $limit): bool
-    {
-        $hits = $this->cache->get($key);
-        $hits = is_numeric($hits) ? (int) $hits : 0;
-        if ($hits >= $limit) {
-            return false;
-        }
-        $this->cache->set($key, $hits + 1, self::RATE_WINDOW);
-
-        return true;
     }
 
     /**
