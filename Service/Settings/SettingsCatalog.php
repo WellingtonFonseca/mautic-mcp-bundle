@@ -57,6 +57,12 @@ final class SettingsCatalog
             'contact_export_in_background'        => $this->scalar('bool', 'import_export', true),
             'background_import_if_more_rows_than' => $this->scalar('int', 'import_export', 0),
             'parallel_import_limit'               => $this->scalar('int', 'import_export', 1),
+            'show_contact_preferences' => $this->scalar('bool', 'unsubscribe', false),
+            'show_contact_frequency' => $this->scalar('bool', 'unsubscribe', false),
+            'show_contact_pause_dates' => $this->scalar('bool', 'unsubscribe', false),
+            'show_contact_preferred_channels' => $this->scalar('bool', 'unsubscribe', false),
+            'show_contact_categories' => $this->scalar('bool', 'unsubscribe', false),
+            'show_contact_segments' => $this->scalar('bool', 'unsubscribe', false),
             'patches_segment_filters_ui'          => $this->scalar('bool', 'patches_flags', true, self::PATCHES_PREFIXES),
         ];
     }
