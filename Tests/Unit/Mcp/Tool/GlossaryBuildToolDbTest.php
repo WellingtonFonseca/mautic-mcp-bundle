@@ -9,7 +9,6 @@ use Doctrine\DBAL\DriverManager;
 use Mautic\CoreBundle\Security\Permissions\CorePermissions;
 use MauticPlugin\MauticMcpBundle\Controller\Api\GlossaryApiController;
 use MauticPlugin\MauticMcpBundle\Mcp\JsonRpcServer;
-use MauticPlugin\MauticMcpBundle\Mcp\PromptRegistry;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Glossary\GlossaryBuildTool;
 use MauticPlugin\MauticMcpBundle\Mcp\ToolRegistry;
 use MauticPlugin\MauticMcpBundle\Service\Glossary\FieldDescriptionStore;
@@ -142,7 +141,7 @@ class GlossaryBuildToolDbTest extends TestCase
 
     public function testJsonRpcToolsCallEmptyIsDryRunAndDryRunFalseRebuilds(): void
     {
-        $server = new JsonRpcServer(new ToolRegistry([$this->tool()]), new PromptRegistry([]), '1.0.0');
+        $server = new JsonRpcServer(new ToolRegistry([$this->tool()]), '1.0.0');
         $call   = fn (array $args) => $server->handle((string) json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'glossary_build', 'arguments' => (object) $args]]))['result'];
 
         $dry = $call([]);
