@@ -11,7 +11,6 @@ use Mautic\CoreBundle\Helper\UserHelper;
 use Mautic\LeadBundle\Services\ContactColumnsDictionary;
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MauticMcpBundle\Mcp\JsonRpcServer;
-use MauticPlugin\MauticMcpBundle\Mcp\PromptRegistry;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Settings\SettingsContactColumnsGetTool;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Settings\SettingsExportTool;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\Settings\CampaignsPrefixesGetTool;
@@ -53,7 +52,7 @@ class SettingsToolsJsonRpcTest extends TestCase
             new CampaignsPrefixesGetTool($helper, $reader),
             new SegmentsPrefixesGetTool($helper, $reader),
             new SettingsExportTool($helper, $reader),
-        ]), new PromptRegistry([]), '1.0.0');
+        ]), '1.0.0');
     }
 
     private function rpc(JsonRpcServer $s, string $method, array $params = []): array

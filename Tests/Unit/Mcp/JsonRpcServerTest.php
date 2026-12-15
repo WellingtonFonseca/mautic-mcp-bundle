@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MauticPlugin\MauticMcpBundle\Tests\Unit\Mcp;
 
 use MauticPlugin\MauticMcpBundle\Mcp\JsonRpcServer;
-use MauticPlugin\MauticMcpBundle\Mcp\PromptRegistry;
 use MauticPlugin\MauticMcpBundle\Mcp\ToolRegistry;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\AnnotatedToolInterface;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\ToolInterface;
@@ -53,13 +52,13 @@ class JsonRpcServerTest extends TestCase
     {
         $registry = new ToolRegistry([$this->createDummyTool('search_contacts')]);
 
-        return new JsonRpcServer($registry, new PromptRegistry([]), '1.0.0');
+        return new JsonRpcServer($registry, '1.0.0');
     }
 
     public function testConstructorAcceptsToolRegistryAndVersion(): void
     {
         $registry = new ToolRegistry([]);
-        $server = new JsonRpcServer($registry, new PromptRegistry([]), '1.0.0');
+        $server = new JsonRpcServer($registry, '1.0.0');
 
         $this->assertInstanceOf(JsonRpcServer::class, $server);
     }
@@ -295,7 +294,7 @@ class JsonRpcServerTest extends TestCase
      */
     private function listTools(ToolRegistry $registry): array
     {
-        $result = (new JsonRpcServer($registry, new PromptRegistry([]), '1.0.0'))->handle(json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list']));
+        $result = (new JsonRpcServer($registry, '1.0.0'))->handle(json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list']));
         $byName = [];
         foreach ($result['result']['tools'] as $tool) {
             $byName[$tool['name']] = $tool;
@@ -370,7 +369,7 @@ class JsonRpcServerTest extends TestCase
      */
     private function callWith(ToolInterface $tool, ?ConfirmationService $service, array $args): array
     {
-        $server = new JsonRpcServer(new ToolRegistry([$tool]), new PromptRegistry([]), '1.0.0', $service);
+        $server = new JsonRpcServer(new ToolRegistry([$tool]), '1.0.0', $service);
 
         return $server->handle(json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'write_tool', 'arguments' => $args]]));
     }
@@ -437,5 +436,23 @@ class JsonRpcServerTest extends TestCase
         $result = $this->callWith($this->createWriteTool($this->okResult()), null, ['name' => 'x', 'dryRun' => true]);
 
         $this->assertSame($this->okResult(), $result['result']);
+    }
+
+    public function testPromptsAreNotAdvertisedNorServed(): void
+    {
+        $server = $this->createServer();
+        $init = $server->handle(json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => ['protocolVersion' => '2025-06-18']]));
+        $this->assertArrayNotHasKey('prompts', (array) $init['result']['capabilities']);
+
+        foreach (['prompts/list', 'prompts/get'] as $method) {
+            $res = $server->handle(json_encode(['jsonrpc' => '2.0', 'id' => 2, 'method' => $method]));
+            $this->assertSame(-32601, $res['error']['code'], $method);
+        }
+    }
+
+    public function testGetRecipeToolIsGone(): void
+    {
+        $res = $this->createServer()->handle(json_encode(['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'get_recipe', 'arguments' => []]]));
+        $this->assertArrayHasKey('error', $res);
     }
 }

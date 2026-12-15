@@ -1,7 +1,7 @@
 # MauticMcpBundle (the MCP plugin)
 
 `mautic-mcp-bundle-5` owns the one MCP endpoint `POST /api/mcp` of each Mautic instance, so an AI agent (an n8n AI Agent) works with Mautic through OAuth2.
-It serves tools (read and write, access tools run alone, the /api/access/* routes live here), recipes as prompts, OAuth2 discovery and a settings modal.
+It serves tools (read and write, access tools run alone, the /api/access/* routes live here), OAuth2 discovery and a settings modal.
 Must not break: the modal of the other plugins and every other page (the scripts it injects run on every page).
 
 ## Design decisions
@@ -14,8 +14,6 @@ Must not break: the modal of the other plugins and every other page (the scripts
 - Every tool that writes or deletes must implement `AnnotatedToolInterface` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint). `tools/list` emits `annotations` only when the array is not empty. Without it, MCP clients assume the tool is not read-only and cannot ask before writes.
 - The "Ativo" switch of the modal switches nothing today. It may become the off switch of `/api/mcp`.
 
-- Recipes are Markdown files in `Mcp/Recipes/`. Each one must be registered by name in `Config/services.php` (`MarkdownPrompt`, tag `mautic_mcp.prompt`); a file not listed there is never served.
-- Access recipes follow Wellington's decisions (WEL-935): clone keeps the same password, no history, "apply" = make the target equal to the model.
 
 ## Files
 

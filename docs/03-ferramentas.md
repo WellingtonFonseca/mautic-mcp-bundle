@@ -10,7 +10,6 @@ grupo: Ferramentas
 |---|---|---|
 | `search_contacts` | Busca contatos por texto livre (`query`) ou e-mail exato (`email`). Devolve até `limit` contatos (1 a 50, padrão 10), do mais ativo ao menos | Não |
 | `list_installed_plugins` | Lista os plugins instalados na instância, com a versão, e a versão do núcleo do Mautic. Exige a permissão `plugin:plugins:manage` | Não |
-| `cookbook_recipes` | Lista as receitas (passo a passo para agentes) ou devolve o texto de uma, com `name` | Não |
 | `access_roles_list` | Lista os papéis (id, nome, descrição, admin), com filtro `search` pelo nome. Exige `user:roles:view` | Não |
 | `access_role_get` | Mostra um papel por `id` ou `name`, com a matriz de permissões. Exige `user:roles:view` | Não |
 | `access_roles_lookup` | Lista curta de papéis (id e nome) para escolher um papel. Exige `user:users:create` ou `user:users:edit` | Não |
@@ -71,10 +70,7 @@ grupo: Ferramentas
 | `access_user_delete` | Apaga um usuário (`username` e `confirmUsername` iguais). Só administrador. Padrão `dryRun` true | Sim |
 | `access_user_send_password_reset` | Envia o e-mail de troca de senha a um usuário (`username`). Só administrador. Padrão `dryRun` true | Sim |
 
-- Receitas de consulta: `campaign-health` (verificar uma campanha) e `segments-audit` (auditar segmentos).
 - As ferramentas marcadas "Sim" gravam dados; as demais só leem.
-- Receitas de acessos: `access-clone-roles`, `access-clone-users`, `access-audit-permissions` e `access-edit-role-safely` (clonar papéis e usuários de uma instância modelo, auditar permissões, editar um papel com segurança).
-- As receitas também aparecem como **prompts** MCP (`prompts/list`, `prompts/get`).
 - Os plugins parceiros somam as suas ferramentas à lista (por exemplo, as de Custom Objects).
 | `confirm_action` | Responde a chave de confirmação (`key`, um UUID) que uma ferramenta de gravação devolveu no bloco `confirmation` do relatório `dryRun`. `decision` `sim` simula de novo: se os dados mudaram, nada é salvo e vem um novo relatório com nova chave (`changed`); se são os mesmos, grava (`applied`, ou `blocked` se uma regra recusar; a chave continua válida). `não` apaga a chave e não salva (`discarded`). Só vale a chave do próprio usuário e cliente OAuth; validade de 7 dias. Chamar a ferramenta com `dryRun` false grava direto, sem chave | Sim |
 
@@ -83,4 +79,3 @@ grupo: Ferramentas
 
 - **search_contacts**: `total`, `count` e `contacts` (id, e-mail, nome, sobrenome, empresa, telefone, pontos, data de alteração).
 - **list_installed_plugins**: `mauticVersion` e `plugins` (nome, bundle, versão, `isMissing`, `published`).
-- **cookbook_recipes**: `recipes` (nome, título, descrição) ou `recipe` (nome, título, texto em Markdown).

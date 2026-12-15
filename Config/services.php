@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 use Mautic\CoreBundle\DependencyInjection\MauticCoreExtension;
 use MauticPlugin\MauticMcpBundle\Mcp\JsonRpcServer;
-use MauticPlugin\MauticMcpBundle\Mcp\Prompt\PromptInterface;
-use MauticPlugin\MauticMcpBundle\Mcp\PromptRegistry;
 use MauticPlugin\MauticMcpBundle\Mcp\Tool\ToolInterface;
 use MauticPlugin\MauticMcpBundle\Mcp\ToolRegistry;
 use MauticPlugin\MauticMcpBundle\Service\ClientRegistrar;
@@ -27,15 +25,11 @@ return function (ContainerConfigurator $configurator): void {
 
     // instanceof only applies to definitions registered after it, so it must come before load().
     $services->instanceof(ToolInterface::class)->tag('mautic_mcp.tool');
-    $services->instanceof(PromptInterface::class)->tag('mautic_mcp.prompt');
 
     // Integration/MauticMcpIntegration.php is registered in Config/config.php (services.integrations) with core's service ids, as every
     // Mautic Integration is, so autowiring does not load it.
     $services->load('MauticPlugin\\MauticMcpBundle\\', '../')
-        ->exclude('../{'.implode(',', array_merge(MauticCoreExtension::DEFAULT_EXCLUDES, ['Integration/MauticMcpIntegration.php', 'Mcp/Prompt/MarkdownPrompt.php'])).'}');
-
-    // Recipes that use the access, segment and campaign tools (Mcp/Recipes/*.md, read by MarkdownPrompt).
-    array_map(static fn (string $mcpRecipe) => $services->set('mautic_mcp.recipe.'.$mcpRecipe, \MauticPlugin\MauticMcpBundle\Mcp\Prompt\MarkdownPrompt::class)->args([__DIR__.'/../Mcp/Recipes/'.$mcpRecipe.'.md'])->tag('mautic_mcp.prompt'), ['access-clone-roles', 'access-clone-users', 'access-audit-permissions', 'access-edit-role-safely', 'segments-audit', 'segments-build', 'glossary', 'campaign-health', 'settings-replicate', 'confirm-simulation']);
+        ->exclude('../{'.implode(',', array_merge(MauticCoreExtension::DEFAULT_EXCLUDES, ['Integration/MauticMcpIntegration.php'])).'}');
 
     // A plain string argument cannot be autowired (the launcher runs mautic:segments:update in the background).
     $services->set(SegmentRebuildLauncher::class)->args(['%kernel.project_dir%', null]);
@@ -69,6 +63,5 @@ return function (ContainerConfigurator $configurator): void {
     $services->set(Pkce::class)->arg('$cache', service('mautic.helper.cache_storage'));
     $services->set(ClientRegistrar::class)->arg('$cache', service('mautic.helper.cache_storage'));
     $services->set(ToolRegistry::class)->arg('$tools', tagged_iterator('mautic_mcp.tool'));
-    $services->set(PromptRegistry::class)->arg('$prompts', tagged_iterator('mautic_mcp.prompt'));
     $services->set(JsonRpcServer::class)->arg('$version', (require __DIR__.'/config.php')['version']);
 };
