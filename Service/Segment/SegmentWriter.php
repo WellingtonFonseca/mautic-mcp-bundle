@@ -135,43 +135,49 @@ class SegmentWriter
 
         $before       = $this->shape($segment);
         $wasPublished = $segment->isPublished();
-        $warnings     = $this->submit($segment, $changes, false);
-        $after        = $this->shape($segment);
+        $saved        = false;
+        try {
+            $warnings = $this->submit($segment, $changes, false);
+            $after    = $this->shape($segment);
 
-        $diff = [];
-        foreach ($after as $key => $to) {
-            if ($to !== $before[$key]) {
-                $diff[$key] = ['from' => $before[$key], 'to' => $to];
+            $diff = [];
+            foreach ($after as $key => $to) {
+                if ($to !== $before[$key]) {
+                    $diff[$key] = ['from' => $before[$key], 'to' => $to];
+                }
             }
-        }
-        $filtersChanged = isset($diff['filters']);
-        if ($wasPublished && !$segment->isPublished()) {
-            $warnings[] = 'Unpublishing a segment does not remove its members.';
-        }
+            $filtersChanged = isset($diff['filters']);
+            if ($wasPublished && !$segment->isPublished()) {
+                $warnings[] = 'Unpublishing a segment does not remove its members.';
+            }
 
-        $report = [
-            'dryRun'         => $dryRun,
-            'action'         => 'edit',
-            'id'             => $id,
-            'before'         => $before,
-            'after'          => $after,
-            'changes'        => $diff,
-            'filtersChanged' => $filtersChanged,
-            'warnings'       => $warnings,
-        ];
-        if ($dryRun) {
-            // The entity is managed and the form changed it: forget it so nothing flushes it later in the request.
-            $this->em->detach($segment);
+            $report = [
+                'dryRun'         => $dryRun,
+                'action'         => 'edit',
+                'id'             => $id,
+                'before'         => $before,
+                'after'          => $after,
+                'changes'        => $diff,
+                'filtersChanged' => $filtersChanged,
+                'warnings'       => $warnings,
+            ];
+            if ($dryRun) {
+                return $report;
+            }
+
+            if ([] !== $diff) {
+                $this->listModel->saveEntity($segment);
+                $saved = true;
+            }
+            $report['rebuild'] = $this->rebuild($segment, $rebuild, $filtersChanged || (!$wasPublished && $segment->isPublished()));
 
             return $report;
+        } finally {
+            // Dry run or a failed submit leaves the managed entity dirty: forget it so nothing flushes it later in the request.
+            if (!$saved) {
+                $this->em->detach($segment);
+            }
         }
-
-        if ([] !== $diff) {
-            $this->listModel->saveEntity($segment);
-        }
-        $report['rebuild'] = $this->rebuild($segment, $rebuild, $filtersChanged || (!$wasPublished && $segment->isPublished()));
-
-        return $report;
     }
 
     /**
@@ -239,11 +245,11 @@ class SegmentWriter
         if ([] !== $unknown) {
             throw new SegmentQueryException('Unknown argument: '.implode(', ', $unknown).'.', Response::HTTP_BAD_REQUEST);
         }
-        if (isset($in['isPublished']) && !is_bool($in['isPublished'])) {
-            throw new SegmentQueryException('"isPublished" must be a boolean.', Response::HTTP_BAD_REQUEST);
+        if (array_key_exists('isPublished', $in) && !is_bool($in['isPublished'])) {
+            throw new SegmentQueryException('"isPublished" must be a boolean (null is not accepted).', Response::HTTP_BAD_REQUEST);
         }
-        foreach (['description', 'publicName', 'prefix'] as $text) {
-            if (isset($in[$text]) && !is_string($in[$text])) {
+        foreach (['name', 'description', 'publicName', 'prefix'] as $text) {
+            if (array_key_exists($text, $in) && !is_string($in[$text])) {
                 throw new SegmentQueryException("\"{$text}\" must be a text.", Response::HTTP_BAD_REQUEST);
             }
         }
