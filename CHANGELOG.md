@@ -2,6 +2,9 @@
 
 Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD" e uma linha "- " por mudança (a tela do plugin lê este arquivo).
 
+## 2026-12-17
+- Novas ferramentas MCP segments_create e segments_edit: criam e editam UM segmento (rotas REST POST /api/mcp/segments e PATCH /api/mcp/segments/{id}). Com dryRun (padrão true) só mostram o que mudaria e devolvem uma chave para confirm_action. O segmento criado é sempre público e nunca de central de preferências; o alias não pode ser trocado na edição. Mudar filtro ou publicar um segmento publicado o reconstrói na hora (rebuild, padrão true). Não apagam segmentos nem mexem em contatos.
+
 ## 2026-12-15
 <!-- v0.47.0 -->
 <!-- v0.48.0 -->
