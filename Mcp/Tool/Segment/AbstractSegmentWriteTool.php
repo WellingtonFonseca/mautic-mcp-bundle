@@ -78,7 +78,7 @@ abstract class AbstractSegmentWriteTool implements AnnotatedToolInterface
             'description' => ['type' => 'string', 'description' => 'What the segment is for.'],
             'isPublished' => ['type' => 'boolean', 'description' => 'Published segments are rebuilt and used by campaigns/emails.'],
             'publicName'  => ['type' => 'string', 'description' => 'Name shown to contacts.'],
-            'category'    => ['type' => ['integer', 'null'], 'description' => 'Category id.'],
+            'category'    => ['type' => 'integer', 'minimum' => 0, 'description' => 'Category id. 0 = no category (on edit, 0 clears the current category).'],
             'prefix'      => ['type' => 'string', 'description' => 'Segment prefix (Patches rules apply, as on the Mautic screen).'],
             'filters'     => ['type' => 'array', 'description' => 'Segment filters in Mautic format (see segment_get for examples). A "leadlist" filter may only name segments you can see.', 'items' => ['type' => 'object']],
         ];
