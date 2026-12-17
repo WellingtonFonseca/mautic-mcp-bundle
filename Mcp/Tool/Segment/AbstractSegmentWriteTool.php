@@ -83,4 +83,20 @@ abstract class AbstractSegmentWriteTool implements AnnotatedToolInterface
             'filters'     => ['type' => 'array', 'description' => 'Segment filters in Mautic format (see segment_get for examples). A "leadlist" filter may only name segments you can see.', 'items' => ['type' => 'object']],
         ];
     }
+
+    /**
+     * Category 0 (or "0") means "no category": map it to null.
+     *
+     * @param array<string,mixed> $data
+     *
+     * @return array<string,mixed>
+     */
+    protected function normalizeCategory(array $data): array
+    {
+        if (array_key_exists('category', $data) && (0 === $data['category'] || '0' === $data['category'])) {
+            $data['category'] = null;
+        }
+
+        return $data;
+    }
 }

@@ -65,10 +65,6 @@ class SegmentsEditTool extends AbstractSegmentWriteTool
             throw new SegmentQueryException('"changes" must be an object with at least one field; "confirmEmpty" a boolean.', 400);
         }
 
-        if (array_key_exists('category', $changes) && (0 === $changes['category'] || '0' === $changes['category'])) {
-            $changes['category'] = null;
-        }
-
-        return $this->writer->edit($id, $changes, $dryRun, $rebuild, $empty);
+        return $this->writer->edit($id, $this->normalizeCategory($changes), $dryRun, $rebuild, $empty);
     }
 }

@@ -43,6 +43,6 @@ class SegmentsCreateTool extends AbstractSegmentWriteTool
 
     protected function run(array $args, bool $dryRun, bool $rebuild): array
     {
-        return $this->writer->create($args, $dryRun, $rebuild);
+        return $this->writer->create($this->normalizeCategory($args), $dryRun, $rebuild);
     }
 }
