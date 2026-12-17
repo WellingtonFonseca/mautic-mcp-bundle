@@ -100,6 +100,16 @@ $mcpConfirmationRoutes = (static function (): array {
     ];
 })();
 
+// The segment write routes (see SegmentWriteApiController): under /mcp/ so core's /segments/{id} routes never take them.
+$mcpSegmentWriteRoutes = (static function (): array {
+    $c = 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\SegmentWriteApiController::';
+
+    return [
+        'mautic_mcp_api_segments_create' => ['path' => '/mcp/segments', 'controller' => $c.'createAction', 'method' => 'POST'],
+        'mautic_mcp_api_segments_edit'   => ['path' => '/mcp/segments/{id}', 'controller' => $c.'editAction', 'method' => 'PATCH', 'requirements' => ['id' => '\\d+']],
+    ];
+})();
+
 // The built AI glossary (see GlossaryApiController): under /mcp/ so core's routes never take them.
 $mcpGlossaryRoutes = (static function (): array {
     $c = 'MauticPlugin\\MauticMcpBundle\\Controller\\Api\\GlossaryApiController::';
@@ -122,7 +132,7 @@ return [
                 'controller' => 'MauticPlugin\\MauticMcpBundle\\Controller\\McpController::endpointAction',
                 'method'     => ['POST', 'GET', 'DELETE'],
             ],
-        ], $mcpAccessRoutes, $mcpSegmentRoutes, $mcpCampaignRoutes, $mcpPatchesRoutes, $mcpSettingsRoutes, $mcpFieldRoutes, $mcpConfirmationRoutes, $mcpGlossaryRoutes),
+        ], $mcpAccessRoutes, $mcpSegmentRoutes, $mcpSegmentWriteRoutes, $mcpCampaignRoutes, $mcpPatchesRoutes, $mcpSettingsRoutes, $mcpFieldRoutes, $mcpConfirmationRoutes, $mcpGlossaryRoutes),
         'main' => [
             'mautic_mcp_confirmations_index' => [
                 'path'       => '/mcp/confirmations/{page}',
