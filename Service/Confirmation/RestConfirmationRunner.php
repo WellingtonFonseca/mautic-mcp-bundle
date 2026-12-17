@@ -38,6 +38,8 @@ class RestConfirmationRunner
         'fields_set_description',
         'fields_reorder',
         'fields_delete',
+        'segments_create',
+        'segments_edit',
     ];
 
     public function __construct(
