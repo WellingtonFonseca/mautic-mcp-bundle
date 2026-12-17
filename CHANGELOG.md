@@ -4,6 +4,7 @@ Um bloco por dia, do mais novo para o mais antigo. Formato fixo: "## AAAA-MM-DD"
 
 ## 2026-12-15
 <!-- v0.47.0 -->
+<!-- v0.48.0 -->
 - Configurações via MCP: novo grupo unsubscribe (descadastro) em settings_export, settings_apply e settings_diff, com show_contact_preferences (o link de descadastro abre a tela de preferências do contato) e os itens dessa tela (frequência, pausa, canais preferidos, categorias e segmentos). Só sai se pedido pelo nome.
 <!-- v0.46.0 -->
 - Removidas as receitas (prompts MCP e a ferramenta get_recipe). O servidor não anuncia mais prompts, o que deixa o contexto da IA menor. As ferramentas continuam as mesmas.
