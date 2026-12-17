@@ -123,7 +123,7 @@ $mcpGlossaryRoutes = (static function (): array {
 return [
     'name'        => 'Mautic MCP',
     'description' => 'Prepares Mautic to receive AI agents through the MCP protocol, at /api/mcp, with OAuth2 login.',
-    'version'     => '0.48.0',
+    'version'     => '0.49.0',
     'author'      => 'Wellington Fonseca',
     'routes'      => [
         'api' => array_merge([
